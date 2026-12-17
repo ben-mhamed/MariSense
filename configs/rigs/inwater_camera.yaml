@@ -1,0 +1,17 @@
+# Colour camera inside the water (housing), looking horizontally at the tank axis.
+type: camera
+name: In-water camera
+placement: inwater
+position: [0.45, 0.0, 0.60]
+look_at: [0.0, 0.0, 0.60]
+lens_mm: 6.0
+sensor_width_mm: 7.2
+resolution: [1920, 1080]
+fps: 2
+exposure_s: 0.004
+sensor:
+  bit_depth: 8
+  full_well_e: 6000
+  read_noise_e: 4.0
+  background_level: 0.8
+  encoding: srgb

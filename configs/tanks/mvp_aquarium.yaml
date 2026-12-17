@@ -1,0 +1,19 @@
+# Jury-demo aquarium from the Diapason MVP build guide (60 x 35 x 45 cm, ~95 L).
+name: MVP aquarium (95 L)
+shape: rectangular
+length: 0.60
+width: 0.35
+wall_height: 0.45
+water_level: 0.42
+wall_color: [0.55, 0.60, 0.65]
+air_stones:
+  - [0.22, 0.10, 0.02]
+plume_velocity: 0.08
+plume_radius: 0.01
+circulation: 0.005
+turbulence: 0.002
+turbulence_length: 0.05
+light_position: [0.0, 0.0, 1.2]
+light_power: 150.0
+light_size: 0.5
+surface_ripple_mm: 0.3

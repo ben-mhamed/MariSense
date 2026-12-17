@@ -1,0 +1,14 @@
+# Small and fast: for tests and first look (aquarium, ~2600 sea bream larvae).
+name: quick_test
+seed: 1
+tank: mvp_aquarium
+rigs: [diapason_probe, top_camera]
+cohorts:
+  - {species: sea_bream, dph: [10, 12], density_per_l: 30}
+particles: {rotifer_per_ml: 5, artemia_per_ml: 0.2, debris_per_ml: 0.2, bubble_per_ml: 0.05}
+mount:
+  positions: [[-0.15, 0.0], [0.0, 0.0], [0.15, 0.0]]
+  head_yaw_offset_deg: 0
+protocol: {passes_per_position: 2, pause_s: 3.0}
+sim: {warmup_s: 2}
+render: {output: output, probe_samples: 16, camera_samples: 16, max_frames: 4}

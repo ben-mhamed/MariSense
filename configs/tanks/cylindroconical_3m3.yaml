@@ -1,0 +1,27 @@
+name: Cylindro-conical larval tank (2.8 m3)
+shape: cylindroconical
+radius: 0.90
+wall_height: 1.40
+water_level: 1.25
+cone_height: 0.25
+drain_radius: 0.03
+screen_radius: 0.05          # central outlet screen
+screen_height: 1.15
+wall_color: [0.06, 0.07, 0.08]
+air_stones:
+  - [0.00,  0.35, 0.10]
+  - [0.30, -0.18, 0.10]
+  - [-0.30, -0.18, 0.10]
+plume_velocity: 0.12
+plume_radius: 0.02
+plume_spread: 0.10
+circulation: 0.015
+turbulence: 0.004
+turbulence_length: 0.10
+turbulence_time: 4.0
+light_position: [0.0, 0.0, 2.6]
+light_power: 600.0
+light_size: 1.2
+water_tint: [0.80, 0.93, 0.85]
+water_scattering: 0.3
+surface_ripple_mm: 0.6

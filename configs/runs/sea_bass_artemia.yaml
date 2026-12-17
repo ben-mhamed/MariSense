@@ -1,0 +1,10 @@
+# Sea bass at 20-25 DPH fed Artemia nauplii, raceway tank.
+name: sea_bass_artemia
+seed: 11
+tank: raceway_rect
+rigs: [diapason_probe, top_camera]
+cohorts:
+  - {species: sea_bass, dph: [20, 25], density_per_l: 30}
+particles: {rotifer_per_ml: 2, artemia_per_ml: 1.0, debris_per_ml: 0.3, bubble_per_ml: 0.05}
+mount: {rim_angle_deg: 90, arm_length: 0.30, arm_angles_deg: [-50, 0, 50]}
+render: {output: output, probe_every: 2}

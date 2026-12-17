@@ -1,0 +1,16 @@
+# Sea bream at 8-12 DPH in a 2.8 m3 cylindro-conical tank, Diapason measuring cycle + overhead camera.
+name: default
+seed: 42
+tank: cylindroconical_3m3
+rigs: [diapason_probe, top_camera]
+cohorts:
+  - {species: sea_bream, dph: [8, 12], density_per_l: 50}
+dead_fraction: 0.02
+patchiness: {sigma: 0.5, length_m: 0.25}
+particles: {rotifer_per_ml: 10, artemia_per_ml: 0.0, debris_per_ml: 0.3, bubble_per_ml: 0.05}
+sim: {dt: 0.005, warmup_s: 20, device: auto}
+render:
+  output: output
+  probe_every: 1
+  probe_samples: 32
+  camera_samples: 64

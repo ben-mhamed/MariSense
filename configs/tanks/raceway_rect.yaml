@@ -1,0 +1,16 @@
+name: Rectangular raceway (0.8 m3)
+shape: rectangular
+length: 2.40
+width: 0.60
+wall_height: 0.70
+water_level: 0.55
+wall_color: [0.10, 0.12, 0.14]
+air_stones:
+  - [-0.80, 0.0, 0.02]
+  - [0.00, 0.0, 0.02]
+  - [0.80, 0.0, 0.02]
+circulation: 0.02
+turbulence: 0.003
+light_position: [0.0, 0.0, 1.8]
+light_power: 400.0
+light_size: 1.5

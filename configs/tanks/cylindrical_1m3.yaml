@@ -1,0 +1,14 @@
+name: Flat-bottom round tank (1 m3)
+shape: cylindrical
+radius: 0.60
+wall_height: 1.00
+water_level: 0.90
+wall_color: [0.08, 0.09, 0.10]
+air_stones:
+  - [0.0, 0.0, 0.02]
+plume_velocity: 0.10
+circulation: 0.012
+turbulence: 0.003
+light_position: [0.0, 0.0, 2.0]
+light_power: 300.0
+light_size: 1.0

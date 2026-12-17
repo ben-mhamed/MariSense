@@ -1,0 +1,17 @@
+# Colour camera above the tank, looking straight down through the water surface (central field ~0.36 m wide).
+type: camera
+name: Overhead camera
+placement: top
+height_above_surface: 0.6
+xy: [0.0, 0.0]
+lens_mm: 12.0               # ~0.25 mm/px at the water surface: larvae ~15-20 px long
+sensor_width_mm: 7.2
+resolution: [1920, 1200]
+fps: 2
+exposure_s: 0.004
+sensor:
+  bit_depth: 8
+  full_well_e: 6000
+  read_noise_e: 4.0
+  background_level: 0.8
+  encoding: srgb

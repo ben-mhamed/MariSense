@@ -1,0 +1,42 @@
+# Gilthead sea bream (Sparus aurata), ~18-20 C rearing.
+# Literature-based defaults: calibrate with tracked videos of your own stock.
+name: Gilthead sea bream
+latin: Sparus aurata
+kind: larva
+dph:                [0,    2,    3,    5,    8,    12,   16,   20,   25,   30,   40,   50]
+length_mm:          [2.8,  3.3,  3.5,  3.7,  4.1,  4.8,  5.6,  6.6,  8.2,  10.0, 14.0, 19.0]
+length_cv: 0.08
+# morphology, relative to total length
+body_depth:         [0.10, 0.10, 0.10, 0.11, 0.12, 0.13, 0.14, 0.16, 0.19, 0.22, 0.25, 0.28]
+eye_diameter:       [0.075,0.080,0.085,0.085,0.085,0.085,0.085,0.085,0.085,0.085,0.080,0.075]
+yolk_length:        [0.38, 0.26, 0.15, 0.03, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0]
+yolk_depth:         [0.18, 0.12, 0.08, 0.02, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0]
+oil_diameter_mm:    [0.22, 0.20, 0.18, 0.12, 0.05, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0]
+fin_fold:           [0.05, 0.05, 0.05, 0.05, 0.05, 0.045,0.04, 0.03, 0.02, 0.01, 0.0,  0.0]
+pigment_spots:      [6,    8,    10,   12,   14,   16,   18,   22,   26,   30,   40,   50]
+# swimming (bout = burst; BL = body lengths)
+bout_speed_bl:      [1.5,  2.5,  4.0,  5.0,  5.5,  6.0,  6.0,  6.0,  5.5,  5.0,  4.5,  4.0]
+bout_duration_s:    [0.10, 0.12, 0.15, 0.15, 0.18, 0.20, 0.25, 0.30, 0.40, 0.60, 1.00, 1.50]
+bout_interval_s:    [4.0,  2.5,  1.2,  0.9,  0.8,  0.8,  0.8,  0.8,  0.9,  1.0,  1.3,  1.8]
+bout_interval_cv: 0.6
+coast_tau_s:        [0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.10, 0.12, 0.15, 0.20, 0.30, 0.40]
+turn_sigma_deg:     [60,   55,   45,   40,   35,   35,   30,   30,   25,   25,   20,   20]
+stride:             [0.15, 0.17, 0.20, 0.22, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.60, 0.65]
+tail_amplitude_deg: [30,   30,   30,   30,   28,   28,   26,   25,   24,   22,   20,   18]
+escape_speed_bl:    [10,   15,   20,   25,   25,   28,   30,   30,   30,   30,   28,   25]
+buoyancy_mm_s:      [0.4,  0.2,  0.1,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0]
+# behaviour
+depth_preference:   [0.10, 0.15, 0.30, 0.35, 0.30, 0.40, 0.45, 0.50, 0.50, 0.50, 0.50, 0.50]   # 0 surface, 1 bottom
+depth_spread:       [0.15, 0.20, 0.25, 0.25, 0.30, 0.30, 0.35, 0.35, 0.40, 0.40, 0.40, 0.40]   # fraction of the water column
+phototaxis:         [0.0,  0.03, 0.08, 0.10, 0.10, 0.10, 0.08, 0.08, 0.06, 0.05, 0.03, 0.03]
+rheotaxis:          [0.0,  0.0,  0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50]
+startle_threshold:  [10.0, 6.0,  4.0,  3.0,  2.5,  2.0,  2.0,  1.8,  1.6,  1.5,  1.5,  1.5]     # 1/s deformation rate
+startle_rate: 30.0
+strike_rate:        [0.0,  0.0,  0.02, 0.05, 0.08, 0.10, 0.10, 0.10, 0.08, 0.06, 0.04, 0.03]  # S-strikes per s
+eye_pigmentation_dph: 3.0
+mouth_opening_dph: 3.5
+swim_bladder_dph: [5.0, 11.0]
+swim_bladder_success: 0.85
+flexion_dph: [18.0, 28.0]
+schooling_dph: 38.0
+dead_sink_mm_s: 1.5
