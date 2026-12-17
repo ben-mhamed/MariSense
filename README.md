@@ -7,9 +7,6 @@ tanks:
   through its measuring cycle.
 - **Colour cameras**: above the water surface or inside the water.
 
-Scope for now: 3D simulation and rendering only. There are no annotations, no sim-to-real work and
-no ML.
-
 ## Install
 
 - Blender ≥ 5.0. Tested with 5.3.1 (snap) on an RTX 4060 using OptiX and CUDA. Without an NVIDIA GPU
