@@ -1,0 +1,241 @@
+
+# ============================================================
+# MariSense - Shrimp Aquaculture Simulator
+# ============================================================
+
+
+# ------------------------------------------------------------
+# Python
+# ------------------------------------------------------------
+
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+.eggs/
+build/
+dist/
+pip-wheel-metadata/
+
+
+# ------------------------------------------------------------
+# Virtual environments
+# ------------------------------------------------------------
+
+.venv/
+venv/
+env/
+ENV/
+.conda/
+.python-version
+
+
+# ------------------------------------------------------------
+# Testing and code quality
+# ------------------------------------------------------------
+
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+.tox/
+.nox/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+
+
+# ------------------------------------------------------------
+# Blender backup and temporary files
+# ------------------------------------------------------------
+
+*.blend[0-9]*
+*.blend@
+*.blend.tmp
+*.bphys
+*.bake
+blendcache_*/
+.blender/
+
+
+# ------------------------------------------------------------
+# Generated Blender scenes
+# ------------------------------------------------------------
+
+/scenes/*
+!/scenes/.gitkeep
+!/scenes/README.md
+
+
+# ------------------------------------------------------------
+# Generated biological assets
+# ------------------------------------------------------------
+
+/assets/larvae/zoea_III.blend
+/assets/larvae/zoea_III_animated.blend
+/assets/larvae/zoea_III_pose_bank.blend
+
+**/*_pose_bank.blend
+
+# Preserve manually created source assets.
+# Consider Git LFS for large binary assets.
+
+
+# ------------------------------------------------------------
+# Simulation outputs
+# ------------------------------------------------------------
+
+/outputs/*
+!/outputs/.gitkeep
+!/outputs/README.md
+
+
+# ------------------------------------------------------------
+# Generated datasets
+# ------------------------------------------------------------
+
+/datasets/*
+!/datasets/.gitkeep
+!/datasets/README.md
+
+/data/raw/
+/data/processed/
+/data/synthetic/
+/data/real/
+/data/annotations/
+/data/cache/
+
+
+# ------------------------------------------------------------
+# Machine learning artifacts
+# ------------------------------------------------------------
+
+/checkpoints/
+/weights/
+/runs/
+/wandb/
+/mlruns/
+/lightning_logs/
+/tensorboard/
+/trained_models/
+
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.tflite
+*.engine
+*.pkl
+*.joblib
+
+
+# ------------------------------------------------------------
+# Numerical simulation caches
+# ------------------------------------------------------------
+
+*.npy
+*.npz
+*.h5
+*.hdf5
+*.memmap
+
+
+# ------------------------------------------------------------
+# Local configuration and credentials
+# ------------------------------------------------------------
+
+.env
+.env.*
+!.env.example
+
+/configs/local.json
+/configs/*.local.json
+/configs/*_before_*.json
+/configs/*.bak
+
+credentials.json
+secrets.json
+*.pem
+*.key
+
+
+# ------------------------------------------------------------
+# Logs and temporary files
+# ------------------------------------------------------------
+
+*.log
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*~
+
+/logs/
+/tmp/
+/temp/
+/cache/
+.cache/
+
+
+# ------------------------------------------------------------
+# Jupyter notebooks
+# ------------------------------------------------------------
+
+.ipynb_checkpoints/
+
+
+# ------------------------------------------------------------
+# IDEs and editors
+# ------------------------------------------------------------
+
+.vscode/
+.idea/
+.spyderproject/
+.spyproject/
+.ropeproject/
+.history/
+.cursor/
+
+
+# ------------------------------------------------------------
+# macOS
+# ------------------------------------------------------------
+
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+.fseventsd
+Icon?
+
+
+# ------------------------------------------------------------
+# Windows
+# ------------------------------------------------------------
+
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+
+# ------------------------------------------------------------
+# Linux
+# ------------------------------------------------------------
+
+.directory
+.nfs*
+
+
+# ------------------------------------------------------------
+# Preserve directory placeholders
+# ------------------------------------------------------------
+
+!.gitkeep

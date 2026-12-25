@@ -1,0 +1,319 @@
+
+{
+    "seed": 42,
+    "tank": {
+        "diameter": 3.0,
+        "water_depth": 0.6,
+        "wall_height": 0.8,
+        "wall_thickness": 0.02,
+        "floor_thickness": 0.03
+    },
+    "optics": {
+        "enabled": true,
+
+        "illumination": {
+            "mode": "BACKLIGHT",
+
+            "color_rgb": [1.0, 1.0, 1.0],
+
+            "backlight": {
+                "power_w": 5.0,
+                "panel_width_m": 0.24,
+                "panel_height_m": 0.24,
+                "distance_from_wall_m": 0.02,
+                "diffuser_enabled": true
+            },
+
+            "frontlight": {
+                "power_per_light_w": 3.0,
+                "distance_m": 0.15,
+                "lateral_offset_m": 0.14,
+                "light_size_m": 0.08
+            },
+
+            "darkfield": {
+                "power_per_light_w": 5.0,
+                "distance_m": 0.04,
+                "light_size_m": 0.18
+            },
+
+            "ambient_strength": 0.05
+        },
+
+        "water_optics": {
+            "enabled": true,
+            "absorption_coefficient_m_inv": 0.5,
+            "scattering_coefficient_m_inv": 4.0,
+            "scattering_anisotropy": 0.7
+        },
+
+        "background": {
+            "enabled": true,
+            "color_rgb": [0.01, 0.01, 0.01],
+            "distance_from_wall_m": 0.03
+        },
+
+        "rendering": {
+            "engine": "CYCLES",
+            "samples": 128,
+            "max_bounces": 12,
+            "transmission_bounces": 8,
+            "volume_bounces": 4,
+            "denoising": true,
+            "exposure": 0.0
+        }
+    },
+    "biology": {
+        "species": "Litopenaeus vannamei",
+        "developmental_stage": "zoea",
+        "substage": "protozoea_III",
+        "population": 50000,
+        "body_length_mm": 2.5,
+        "body_width_mm": 0.45,
+        "body_height_mm": 0.50,
+        "length_variation": 0.10,
+        "abdomen_segments": 6,
+        "mesh_resolution": {
+            "sphere_segments": 16,
+            "sphere_rings": 8,
+            "curve_resolution": 4,
+            "curve_bevel_resolution": 1
+        },
+        "materials": {
+            "tissue_transmission": 0.75,
+            "tissue_roughness": 0.18,
+            "tissue_ior": 1.38,
+            "eye_roughness": 0.30
+        }
+    },
+    "water": {
+    "refractive_index": 1.34,
+    "surface_roughness": 0.005,
+    "boundary_margin": 0.0001,
+    "mesh_segments": 128,
+    "turbidity": "moderate",
+    "absorption_color": [0.75, 0.90, 0.95],
+    "absorption_density": 0.15,
+    "scattering_color": [1.0, 1.0, 1.0],
+    "scattering_density": 0.60,
+    "scattering_anisotropy": 0.70
+    },
+
+    "animation": {
+        "appendage_frequency_hz": 5.0,
+        "appendage_amplitude_deg": 30.0,
+        "appendage_phase_offset_deg": 45.0,
+
+        "antenna_frequency_hz": 2.0,
+        "antenna_amplitude_deg": 12.0,
+
+        "antennule_frequency_hz": 3.0,
+        "antennule_amplitude_deg": 10.0,
+
+        "abdomen_frequency_hz": 1.0,
+        "abdomen_amplitude_deg": 8.0,
+        "abdomen_phase_offset_deg": 20.0,
+
+        "tail_frequency_hz": 1.0,
+        "tail_amplitude_deg": 5.0,
+
+        "preview_duration_seconds": 2.0,
+        "phase_bank_size": 60
+    },
+    "movement": {
+        "mean_speed_mm_s": 5.0,
+        "speed_std_mm_s": 1.5,
+        "min_speed_mm_s": 1.0,
+        "max_speed_mm_s": 10.0,
+
+        "directional_noise": 0.7,
+
+        "state_speed_multipliers": [
+            1.0,
+            0.1,
+            3.0
+        ],
+
+        "transition_rates": {
+            "active_to_drift": 0.4,
+            "drift_to_active": 0.8,
+            "active_to_burst": 0.05,
+            "burst_to_active": 2.0
+        },
+
+        "vertical_drift_mm_s": 0.0,
+
+        "phototaxis_strength": 0.0,
+        "light_position_m": [
+            0.5,
+            0.0,
+            0.3
+        ],
+
+        "boundary_margin_mm": 2.0,
+
+        "initial_distribution": "uniform",
+
+        "cluster_center_m": [
+            0.5,
+            0.0,
+            0.3
+        ],
+
+        "cluster_std_m": [
+            0.25,
+            0.25,
+            0.10
+        ],
+
+        "animation_cycle_seconds": 1.0,
+        "animation_speed_std": 0.10
+    },
+    "sampling": {
+        "enabled": true,
+
+        "center_m": [
+            0.5,
+            0.0,
+            0.3
+        ],
+
+        "dimensions_m": [
+            0.20,
+            0.025,
+            0.20
+        ],
+
+        "rotation_z_deg": 0.0,
+
+        "wall_thickness_m": 0.003,
+
+        "material": {
+            "ior": 1.49,
+            "roughness": 0.01
+        },
+
+        "collision": {
+            "enabled": true,
+            "larval_clearance_mm": 2.0
+        },
+
+        "support": {
+            "enabled": true,
+            "radius_m": 0.005
+        }
+    }
+    ,
+    "hydrodynamics": {
+        "enabled": true,
+
+        "rotation": {
+            "enabled": true,
+            "max_speed_mm_s": 20.0,
+            "direction": 1
+        },
+
+        "aeration": {
+            "enabled": true,
+            "upward_speed_mm_s": 15.0
+        },
+
+        "fluctuations": {
+            "enabled": true,
+            "velocity_scale_mm_s": 3.0,
+            "num_modes": 4,
+            "min_wavelength_m": 0.15,
+            "max_wavelength_m": 0.60,
+            "min_period_s": 2.0,
+            "max_period_s": 10.0,
+            "seed": 123
+        }
+    },
+    "population_rendering": {
+        "pose_bank_size": 60,
+        "animation_cycle_seconds": 1.0,
+
+        "preview_population": 1000,
+
+        "enable_size_variation": true,
+        "enable_random_roll": true,
+
+        "display_mode": "INSTANCES",
+
+        "viewport_clip_start_m": 0.0001,
+
+        "camera_culling": {
+            "enabled": false,
+            "margin_m": 0.01
+        }
+    },
+    "simulation": {
+        "duration_seconds": 60,
+        "fps": 60
+    },
+    "experiment": {
+        "warmup_seconds": 60,
+        "duration_seconds": 600,
+        "statistics_interval_seconds": 1.0
+    },
+    "camera": {
+        "resolution_x": 1920,
+        "resolution_y": 1080,
+        "snapshot_interval_seconds": 1
+    },
+    "rendering": {
+        "engine": "CYCLES",
+        "samples": 64
+    },
+    "environment_particles": {
+        "enabled": true,
+
+        "bubbles": {
+            "enabled": true,
+            "emission_rate_per_second": 150,
+            "max_population": 3000,
+
+            "min_diameter_mm": 0.5,
+            "max_diameter_mm": 3.0,
+
+            "reference_diameter_mm": 1.5,
+            "reference_rise_speed_mm_s": 150.0,
+            "rise_speed_exponent": 0.5,
+
+            "wobble_speed_mm_s": 3.0,
+            "wobble_frequency_hz": 2.0,
+
+            "diffuser": {
+                "position_m": [0.0, 0.0, 0.005],
+                "radius_m": 0.05,
+                "height_m": 0.02
+            }
+        },
+
+        "microalgae": {
+            "enabled": true,
+            "population": 20000,
+            "min_diameter_mm": 0.005,
+            "max_diameter_mm": 0.05,
+            "settling_speed_mm_s": 0.0
+        },
+
+        "food": {
+            "enabled": true,
+            "population": 5000,
+            "min_diameter_mm": 0.05,
+            "max_diameter_mm": 0.30,
+            "settling_speed_mm_s": 0.5
+        },
+
+        "debris": {
+            "enabled": true,
+            "population": 2000,
+            "min_diameter_mm": 0.1,
+            "max_diameter_mm": 1.5,
+            "settling_speed_mm_s": 0.2
+        },
+
+        "seed": 789
+    }
+}
