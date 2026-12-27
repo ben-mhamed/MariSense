@@ -3,3 +3,9 @@ output/
 
 __pycache__/
 *.py[cod]
+
+# Warp binaries
+vendor/warp/bin/*.so
+output/
+__pycache__/
+*.py[cod]
