@@ -1,0 +1,13 @@
+# phantoms, 11/L, mvp_aquarium, diapason_dirty, rotifer 0/mL, artemia 0.5/mL
+name: train_064
+seed: 306465
+tank: mvp_aquarium
+rigs: [diapason_dirty]
+cohorts:
+  - {species: nylon_phantom, dph: [0, 0], density_per_l: 11}
+dead_fraction: 0
+patchiness: {sigma: 0.25, length_m: 0.23}
+particles: {rotifer_per_ml: 0, artemia_per_ml: 0.5, debris_per_ml: 0.67, bubble_per_ml: 0.042}
+mount: {positions: [[-0.15, 0.0], [0.0, 0.0], [0.15, 0.0]], head_yaw_offset_deg: 0}
+protocol: {passes_per_position: 6, pause_depth_frac: 0.0, swing_time_s: 3.0}
+render: {output: output/train, duration_s: 60, probe_every: 20}

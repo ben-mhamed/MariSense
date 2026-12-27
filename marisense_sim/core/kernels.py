@@ -6,10 +6,14 @@ Equations (see README for the derivations):
                     u_r = -W alpha (b/r) (1 - exp(-s)(1 + s)), s = r^2/b^2  (divergence-free)
            u_turb  = A * curlnoise(x/l, t/T)                                 (divergence-free)
            u_probe = a^3/(2 r^3) (3 (U.r^) r^ - U)                            (dipole at the leading end)
+           fixed chamber: inside, only vertical flow w = (W + Uz) 1.5 (1 - (2x/gap)^2), W = its through-flow;
+                    everything else passes around it (divergence-free, so larvae do not pile up)
   heading  e <- normalize(e + dt k_s d_perp + sqrt(2 D_r dt) xi_perp); turns at bout onset
   speed    bout: v -> v_b ; coast: dv/dt = -v / tau_c
   startle  P = 1 - exp(-rate (S - S_th)+ dt), S = 3|U| a^3 / r^4
   tail     f = v / (stride L), phase += 2 pi f dt
+  shrimp   states active / drift / burst with exponential waiting times, v = factor(state) * v_i,
+           e <- normalize(e + s sqrt(dt) xi_perp), reflection at every wall
 """
 from __future__ import annotations
 
@@ -35,9 +39,27 @@ P_SCHOOL = wp.constant(15)
 P_STARTLE_TH = wp.constant(16)
 P_STARTLE_RATE = wp.constant(17)
 P_STRIKE = wp.constant(18)
-N_PARAMS = 19
+P_SHRIMP = wp.constant(19)          # 1 = moved by shrimp_step, 0 = by larvae_step
+N_PARAMS = 20
+
+# rows of shrimp use their own columns; LENGTH, ALIVE, BUOY, PHOTO and SHRIMP keep their place
+S_SPEED = wp.constant(2)
+S_ACTIVE_DRIFT = wp.constant(3)
+S_DRIFT_ACTIVE = wp.constant(4)
+S_ACTIVE_BURST = wp.constant(5)
+S_BURST_ACTIVE = wp.constant(6)
+S_DRIFT_FACTOR = wp.constant(7)
+S_BURST_FACTOR = wp.constant(8)
+S_NOISE = wp.constant(9)
+S_LIMB_RATE = wp.constant(11)
+
+SHRIMP_ACTIVE = wp.constant(0)
+SHRIMP_DRIFT = wp.constant(1)
+SHRIMP_BURST = wp.constant(2)
+SHRIMP_CLEARANCE = wp.constant(0.7)     # body lengths from the centre to a wall: no antenna crosses it
 
 TWO_PI = wp.constant(6.283185307179586)
+CHAMBER_WAKE = wp.constant(0.05)        # m, reach of the flow disturbance around the fixed chamber
 
 
 @wp.struct
@@ -69,6 +91,9 @@ class FlowParams:
 @wp.struct
 class ProbeParams:
     active: int
+    chamber: int        # 0 dip probe, 1 fixed chamber
+    wall: float         # chamber wall thickness
+    through_flow: float
     origin: wp.vec3
     origin_prev: wp.vec3
     ax: wp.vec3
@@ -226,9 +251,35 @@ def box_sdf(q: wp.vec3, c: wp.vec3, h: wp.vec3) -> wp.vec4:
 
 
 @wp.func
+def chamber_boundary(q: wp.vec3, pr: ProbeParams) -> wp.vec4:
+    """(outward normal, distance) of the nearest of the four chamber walls, probe frame."""
+    t = 0.5 * pr.wall
+    hx = 0.5 * pr.gap
+    hy = 0.5 * pr.win_w
+    hz = 0.5 * pr.win_h
+    front = wp.vec3(t, hy + 2.0 * t, hz)
+    side = wp.vec3(hx, t, hz)
+    b = box_sdf(q, wp.vec3(-hx - t, 0.0, 0.0), front)
+    b2 = box_sdf(q, wp.vec3(hx + t, 0.0, 0.0), front)
+    if b2[3] < b[3]:
+        b = b2
+    b2 = box_sdf(q, wp.vec3(0.0, -hy - t, 0.0), side)
+    if b2[3] < b[3]:
+        b = b2
+    b2 = box_sdf(q, wp.vec3(0.0, hy + t, 0.0), side)
+    if b2[3] < b[3]:
+        b = b2
+    return b
+
+
+@wp.func
 def probe_boundary(p: wp.vec3, pr: ProbeParams) -> wp.vec4:
-    """(outward normal in world, distance) to the probe head (two prongs + cap)."""
+    """(outward normal in world, distance) to the probe head (two prongs + cap) or the chamber."""
     q = to_probe(p - pr.origin, pr)
+    if pr.chamber == 1:
+        c = chamber_boundary(q, pr)
+        nc = pr.ax * c[0] + pr.ay * c[1] + pr.az * c[2]
+        return wp.vec4(nc[0], nc[1], nc[2], c[3])
     zc = pr.prong_bottom + 0.5 * pr.prong_h
     xo = 0.5 * pr.gap + 0.5 * pr.prong_t
     hp = wp.vec3(0.5 * pr.prong_t, 0.5 * pr.prong_d, 0.5 * pr.prong_h)
@@ -256,9 +307,10 @@ def confine(p: wp.vec3, tk: TankParams, pr: ProbeParams, margin: float) -> wp.ve
     if q[2] > top:
         q = wp.vec3(q[0], q[1], top)
     if pr.active == 1:
-        bp = probe_boundary(q, pr)
-        if bp[3] < margin:
-            q = q + wp.vec3(bp[0], bp[1], bp[2]) * (margin - bp[3])
+        for k in range(1 + pr.chamber):         # chamber: twice, for the corners between two walls
+            bp = probe_boundary(q, pr)
+            if bp[3] < margin:
+                q = q + wp.vec3(bp[0], bp[1], bp[2]) * (margin - bp[3])
     return q
 
 
@@ -280,6 +332,18 @@ def circulation(p: wp.vec3, tk: TankParams, fl: FlowParams) -> wp.vec3:
     ut = fl.circulation * wp.sin(3.14159265 * wp.min(r / tk.radius, 1.0))
     return wp.vec3(-p[1] / r * ut, p[0] / r * ut, 0.0) * vf
 
+
+@wp.func
+def circulation_stream(p: wp.vec3, tk: TankParams, fl: FlowParams) -> float:
+    """Stream function of circulation(): u = (d chi / dy, -d chi / dx, 0)."""
+    vf = 0.5 + 0.5 * wp.clamp(p[2] / tk.water_level, 0.0, 1.0)
+    pi = 3.14159265
+    if tk.shape == 2:
+        X = (p[0] + tk.half_x) / (2.0 * tk.half_x)
+        Y = (p[1] + tk.half_y) / (2.0 * tk.half_y)
+        return fl.circulation * 2.0 * tk.half_y / pi * wp.sin(pi * X) * wp.sin(pi * Y) * vf
+    r = wp.min(wp.sqrt(p[0] * p[0] + p[1] * p[1]) / tk.radius, 1.0)
+    return fl.circulation * tk.radius / pi * wp.cos(pi * r) * vf
 
 @wp.func
 def plumes(p: wp.vec3, tk: TankParams, fl: FlowParams, stones: wp.array(dtype=wp.vec3)) -> wp.vec3:
@@ -390,13 +454,75 @@ def probe_strain(p: wp.vec3, pr: ProbeParams) -> float:
 
 
 @wp.func
-def flow_velocity(p: wp.vec3, t: float, tk: TankParams, fl: FlowParams, pr: ProbeParams,
-                  stones: wp.array(dtype=wp.vec3)) -> wp.vec3:
-    u = circulation(p, tk, fl) + plumes(p, tk, fl, stones) + probe_flow(p, pr)
+def add_turbulence(u: wp.vec3, p: wp.vec3, t: float, fl: FlowParams) -> wp.vec3:
     if fl.turbulence > 0.0:
         x = wp.vec4(p[0] / fl.turb_length, p[1] / fl.turb_length, p[2] / fl.turb_length, t / fl.turb_time)
-        u = u + wp.curlnoise(wp.uint32(fl.turb_seed), x, wp.uint32(2), 2.0, 0.5) * fl.turbulence
+        return u + wp.curlnoise(wp.uint32(fl.turb_seed), x, wp.uint32(2), 2.0, 0.5) * fl.turbulence
     return u
+
+
+@wp.func
+def eddies(p: wp.vec3, t: float, tk: TankParams, fl: FlowParams, stones: wp.array(dtype=wp.vec3)) -> wp.vec3:
+    """Plumes and turbulence."""
+    return add_turbulence(plumes(p, tk, fl, stones), p, t, fl)
+
+
+@wp.func
+def chamber_flow(p: wp.vec3, t: float, tk: TankParams, fl: FlowParams, pr: ProbeParams,
+                 stones: wp.array(dtype=wp.vec3)) -> wp.vec3:
+    """Water around and through the fixed chamber.
+
+    R = 0 inside and at the walls, 1 far away.  With U = eddies at the chamber centre:
+      circulation   stream function (chi - chi_c) R                   exactly divergence-free
+      U horizontal  stream function (Ux y - Uy x) R                   exactly divergence-free
+      vertical      stream function Uz x - k(z) G(x) in the x-z plane exactly divergence-free
+      eddies - U    multiplied by R                                   small, random remainder
+    """
+    q = to_probe(p - pr.origin, pr)
+    hx = 0.5 * pr.gap
+    hy = 0.5 * pr.win_w
+    out = wp.max(wp.abs(q[2]) - 0.5 * pr.win_h, 0.0)                    # above / below the open ends
+    ex = wp.max(wp.abs(q[0]) - hx - pr.wall, 0.0)
+    ey = wp.max(wp.abs(q[1]) - hy - pr.wall, 0.0)
+    d = wp.sqrt(ex * ex + ey * ey)                                      # horizontal distance to the walls
+    uc = circulation(p, tk, fl)
+    ue = eddies(p, t, tk, fl, stones)
+    if d > 6.0 * CHAMBER_WAKE or out > 8.0 * hx:
+        return uc + ue
+    U = to_probe(eddies(pr.origin, t, tk, fl, stones), pr)
+    k = wp.exp(-out / hx)
+    f = wp.exp(-d / CHAMBER_WAKE)
+    R = 1.0 - k * f
+    # ---- horizontal: u = R u0 + (chi0 dR/dy, -chi0 dR/dx)
+    centre = wp.vec3(pr.origin[0], pr.origin[1], p[2])
+    chi = U[0] * q[1] - U[1] * q[0] + circulation_stream(p, tk, fl) - circulation_stream(centre, tk, fl)
+    dR = float(0.0)
+    if d > 0.0:
+        dR = k * f / (CHAMBER_WAKE * d)
+    v = (to_probe(uc, pr) + to_probe(ue, pr) - wp.vec3(0.0, 0.0, U[2])) * R
+    v = v + wp.vec3(chi * dR * ey * wp.sign(q[1]), -chi * dR * ex * wp.sign(q[0]), U[2])
+    # ---- vertical: Poiseuille profile inside, return flow in front and behind
+    if wp.abs(q[1]) < hy + pr.wall:
+        W = 1.5 * (U[2] + pr.through_flow)
+        s = q[0] / hx
+        g = U[2] * q[0] - W * q[0] * (1.0 - s * s / 3.0)
+        dg = U[2] - W * (1.0 - s * s)
+        if wp.abs(q[0]) > hx:
+            e = -hx * pr.through_flow * wp.exp(-(wp.abs(q[0]) - hx) / CHAMBER_WAKE)
+            g = wp.sign(q[0]) * e
+            dg = -e / CHAMBER_WAKE
+        v = v - wp.vec3(0.0, 0.0, k * dg)
+        if out > 0.0:
+            v = v - wp.vec3(k / hx * g * wp.sign(q[2]), 0.0, 0.0)
+    return pr.ax * v[0] + pr.ay * v[1] + pr.az * v[2]
+
+
+@wp.func
+def flow_velocity(p: wp.vec3, t: float, tk: TankParams, fl: FlowParams, pr: ProbeParams,
+                  stones: wp.array(dtype=wp.vec3)) -> wp.vec3:
+    if pr.active == 1 and pr.chamber == 1:
+        return chamber_flow(p, t, tk, fl, pr, stones)
+    return add_turbulence(circulation(p, tk, fl) + plumes(p, tk, fl, stones) + probe_flow(p, pr), p, t, fl)
 
 
 # ---------------------------------------------------------------- kernels
@@ -418,6 +544,8 @@ def larvae_step(
     counters: wp.array(dtype=int),
 ):
     i = wp.tid()
+    if params[i, P_SHRIMP] > 0.5:
+        return
     p = pos_in[i]
     e = head_in[i]
     L = params[i, P_LENGTH]
@@ -600,6 +728,95 @@ def larvae_step(
     refractory[i] = rt
 
 
+@wp.func
+def bounce(e: wp.vec3, n: wp.vec3) -> wp.vec3:
+    """Reflect the heading if it points against the normal n."""
+    en = wp.dot(e, n)
+    if en < 0.0:
+        return e - n * (2.0 * en)
+    return e
+
+
+@wp.kernel
+def shrimp_step(
+    pos_in: wp.array(dtype=wp.vec3), head_in: wp.array(dtype=wp.vec3),
+    pos_out: wp.array(dtype=wp.vec3), head_out: wp.array(dtype=wp.vec3),
+    speed: wp.array(dtype=float), wave_phase: wp.array(dtype=float), swim_state: wp.array(dtype=int),
+    params: wp.array2d(dtype=float),
+    tk: TankParams, fl: FlowParams, pr: ProbeParams, stones: wp.array(dtype=wp.vec3),
+    t: float, dt: float, seed: int,
+    counters: wp.array(dtype=int),
+):
+    """Shrimp larvae: three swimming states, random turning, advection by the water."""
+    i = wp.tid()
+    if params[i, P_SHRIMP] < 0.5:
+        return
+    p = pos_in[i]
+    e = head_in[i]
+    rng = wp.rand_init(seed, i)
+    margin = SHRIMP_CLEARANCE * params[i, P_LENGTH]
+    v = float(0.0)
+
+    if params[i, P_ALIVE] > 0.5:
+        # ---- state changes
+        s = swim_state[i]
+        r = wp.randf(rng)
+        if s == SHRIMP_ACTIVE:
+            kd = params[i, S_ACTIVE_DRIFT]
+            kb = params[i, S_ACTIVE_BURST]
+            pl = 1.0 - wp.exp(-(kd + kb) * dt)
+            if r < pl:
+                s = SHRIMP_BURST
+                if r * (kd + kb) < pl * kd:
+                    s = SHRIMP_DRIFT
+        elif s == SHRIMP_DRIFT:
+            if r < 1.0 - wp.exp(-params[i, S_DRIFT_ACTIVE] * dt):
+                s = SHRIMP_ACTIVE
+        elif r < 1.0 - wp.exp(-params[i, S_BURST_ACTIVE] * dt):
+            s = SHRIMP_ACTIVE
+        swim_state[i] = s
+        v = params[i, S_SPEED]
+        if s == SHRIMP_DRIFT:
+            v = v * params[i, S_DRIFT_FACTOR]
+        elif s == SHRIMP_BURST:
+            v = v * params[i, S_BURST_FACTOR]
+
+        # ---- turning
+        xi = wp.vec3(wp.randn(rng), wp.randn(rng), wp.randn(rng)) * (params[i, S_NOISE] * wp.sqrt(dt))
+        if params[i, P_PHOTO] != 0.0:
+            xi = xi + safe_normalize(fl.light - p) * (params[i, P_PHOTO] * dt)
+        e = safe_normalize(e + xi - e * wp.dot(xi, e))
+
+        # ---- limb beat
+        ph = wave_phase[i] + TWO_PI * params[i, S_LIMB_RATE] * dt
+        wave_phase[i] = ph - TWO_PI * wp.floor(ph / TWO_PI)
+
+    u = flow_velocity(p, t, tk, fl, pr, stones)
+    pn = confine(p + (e * v + u + wp.vec3(0.0, 0.0, params[i, P_BUOY])) * dt, tk, pr, margin)
+
+    if v > 0.0:
+        near = 1.05 * margin
+        bt = tank_boundary(pn, tk)
+        if bt[3] < near:
+            e = bounce(e, wp.vec3(bt[0], bt[1], bt[2]))
+        if tk.water_level - pn[2] < 0.6 * margin:           # confine keeps margin / 2 to the surface
+            e = bounce(e, wp.vec3(0.0, 0.0, -1.0))
+        if pr.active == 1:
+            bp = probe_boundary(pn, pr)
+            if bp[3] < near:
+                e = bounce(e, wp.vec3(bp[0], bp[1], bp[2]))
+
+    if pr.active == 1:
+        q0 = to_probe(p - pr.origin_prev, pr)
+        q1 = to_probe(pn - pr.origin, pr)
+        if wp.abs(q1[0]) < 0.5 * pr.gap and wp.abs(q1[1]) < 0.5 * pr.win_w:
+            if (q0[2] > 0.0 and q1[2] <= 0.0) or (q0[2] <= 0.0 and q1[2] > 0.0):
+                wp.atomic_add(counters, 0, 1)
+    pos_out[i] = pn
+    head_out[i] = e
+    speed[i] = v
+
+
 @wp.kernel
 def particles_step(
     ppos: wp.array(dtype=wp.vec3), pdir: wp.array(dtype=wp.vec3),
@@ -607,7 +824,10 @@ def particles_step(
     tk: TankParams, fl: FlowParams, pr: ProbeParams, stones: wp.array(dtype=wp.vec3),
     t: float, dt: float, seed: int, half: wp.vec3,
 ):
-    """Prey, debris and bubbles live in a periodic box that travels with the probe window."""
+    """Prey, debris and bubbles live in a periodic box that travels with the probe window.
+
+    Particles above the water (probe parked or entering) stand still and are never drawn. They keep
+    the box evenly filled, so the window meets the configured density as soon as it is submerged."""
     i = wp.tid()
     p = ppos[i]
     rng = wp.rand_init(seed, i)
@@ -617,7 +837,9 @@ def particles_step(
     if D > 0.0:
         xi = wp.vec3(wp.randn(rng), wp.randn(rng), wp.randn(rng))
         d = safe_normalize(d + (xi - d * wp.dot(xi, d)) * wp.sqrt(2.0 * D * dt))
-    pn = p + (u + d * pswim[i] + wp.vec3(0.0, 0.0, pvert[i])) * dt
+    pn = p
+    if p[2] < tk.water_level:
+        pn = p + (u + d * pswim[i] + wp.vec3(0.0, 0.0, pvert[i])) * dt
     q = to_probe(pn - pr.origin, pr)
     qx = q[0]
     qy = q[1]
@@ -631,9 +853,6 @@ def particles_step(
     if wp.abs(qy) > half[1]:
         qy = qy - wp.sign(qy) * 2.0 * half[1]
     pn = pr.origin + pr.ax * qx + pr.ay * qy + pr.az * qz
-    if pn[2] > tk.water_level - 0.001:
-        qz = -half[2] + 0.002 * wp.randf(rng)
-        pn = pr.origin + pr.ax * qx + pr.ay * qy + pr.az * qz
     ppos[i] = pn
     pdir[i] = d
 

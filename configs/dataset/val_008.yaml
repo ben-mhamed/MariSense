@@ -1,0 +1,13 @@
+# sea_bream 27-31 DPH, 12/L, mvp_aquarium, diapason_dirty, rotifer 1.8/mL, artemia 1.38/mL
+name: val_008
+seed: 819855
+tank: mvp_aquarium
+rigs: [diapason_dirty]
+cohorts:
+  - {species: sea_bream, dph: [27, 31], density_per_l: 12}
+dead_fraction: 0.005
+patchiness: {sigma: 0.28, length_m: 0.14}
+particles: {rotifer_per_ml: 1.8, artemia_per_ml: 1.38, debris_per_ml: 0.8, bubble_per_ml: 0.024}
+mount: {positions: [[-0.15, 0.0], [0.0, 0.0], [0.15, 0.0]], head_yaw_offset_deg: 0}
+protocol: {passes_per_position: 6, pause_depth_frac: 0.0, swing_time_s: 3.0}
+render: {output: output/val, duration_s: 60, probe_every: 20}

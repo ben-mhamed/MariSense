@@ -1,0 +1,12 @@
+# sea_bream 4-5 DPH, 34/L, raceway_rect, diapason_soft, rotifer 4.0/mL, artemia 0/mL
+name: train_049
+seed: 733397
+tank: raceway_rect
+rigs: [diapason_soft]
+cohorts:
+  - {species: sea_bream, dph: [4, 5], density_per_l: 34}
+dead_fraction: 0.041
+patchiness: {sigma: 0.35, length_m: 0.25}
+particles: {rotifer_per_ml: 4.0, artemia_per_ml: 0, debris_per_ml: 0.39, bubble_per_ml: 0.125}
+mount: {rim_angle_deg: 90, arm_length: 0.30, arm_angles_deg: [-50, 0, 50]}
+render: {output: output/train, duration_s: 60, probe_every: 20}

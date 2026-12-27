@@ -1,0 +1,11 @@
+# sea_bream 10-11 DPH, 67/L, cylindroconical_3m3, diapason_probe, rotifer 17.1/mL, artemia 0/mL
+name: train_072
+seed: 404917
+tank: cylindroconical_3m3
+rigs: [diapason_probe]
+cohorts:
+  - {species: sea_bream, dph: [10, 11], density_per_l: 67}
+dead_fraction: 0.048
+patchiness: {sigma: 0.46, length_m: 0.19}
+particles: {rotifer_per_ml: 17.1, artemia_per_ml: 0, debris_per_ml: 0.47, bubble_per_ml: 0.012}
+render: {output: output/train, duration_s: 60, probe_every: 20}

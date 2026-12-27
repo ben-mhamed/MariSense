@@ -14,10 +14,11 @@ import numpy as np
 import bpy
 
 from ..core import larva_geom as LG
+from ..core.annotate import LarvaBox, Tile, larva_box, tile_boxes, tile_grid
 from ..core.pngio import write_png
 from ..core.sensor import SensorModel
 from ..core.species import KIND_ROD
-from .util import heading_matrices, mesh_from_arrays, quats_to_matrices
+from .util import heading_matrices, mesh_from_arrays, quats_to_matrices, roll_matrices
 
 _GPU = None
 
@@ -93,6 +94,12 @@ def read_exr(path: str) -> np.ndarray:
         return px.reshape(h, w, 4)[::-1].copy()
 
 
+def read_probe_png(path: str) -> np.ndarray:
+    """(H, W) uint16 pixel values of a probe image."""
+    import OpenImageIO as oiio
+    return np.asarray(oiio.ImageBuf(str(path)).get_pixels(oiio.UINT16))[..., 0]
+
+
 def _render(scene, path: str):
     scene.render.filepath = path
     bpy.ops.render.render(write_still=True, scene=scene.name)
@@ -101,7 +108,8 @@ def _render(scene, path: str):
 class ProbeRenderer:
     """Exact high-LOD larvae and particles inside the gap -> Cycles shadowgraph -> sensor."""
 
-    def __init__(self, builder, sim, samples: int = 32, tmp_dir: str | None = None):
+    def __init__(self, builder, sim, samples: int = 32, tmp_dir: str | None = None,
+                 tile: tuple[int, int] = (0, 0), tile_overlap: int = 0):
         self.b, self.sim = builder, sim
         self.scene = builder.probe_scene
         cfg = sim.probe.cfg
@@ -112,23 +120,32 @@ class ProbeRenderer:
         W, H = cfg.resolution
         self.sensor = SensorModel(cfg.sensor, (H, W), sim.seed)
         self.rng = np.random.default_rng(sim.seed + 77)
-        self.fouling = self._fouling_map((H, W), cfg.window_fouling, sim.seed) if cfg.window_fouling > 0 else None
+        self.fouling = (self._fouling_map((H, W), cfg.window_fouling, sim.seed, W * cfg.pixel_size)
+                        if cfg.window_fouling > 0 else None)
         tr = sim.pop.traits
         self.length = tr["length"] if sim.n else np.zeros(0)
         self._morphs: dict[int, tuple] = {}
         self._pmesh = {k: LG.particle_mesh(k, seed=k, lod="high") for k in range(4)}
         self.visible = 0
+        self.inside = 0                       # larvae with their centre in the imaged volume
+        self.boxes: list[LarvaBox] = []       # larvae in the last updated scene
+        self.tile = tuple(tile)
+        self.tiles: list[Tile] = tile_grid(cfg.resolution, tile, tile_overlap) if any(tile) else []
+        self.tile_boxes: dict[Tile, list[LarvaBox]] = {}      # the same larvae, tile by tile
 
     @staticmethod
-    def _fouling_map(shape, amount: float, seed: int) -> np.ndarray:
-        """Static smudges on the window: smooth random field, transmission 1 - amount * f."""
+    def _fouling_map(shape, amount: float, seed: int, width: float) -> np.ndarray:
+        """Static smudges on the window: smooth random field, transmission 1 - amount * f.
+        The smudges have the same physical size on every window (`width` in metres)."""
         rng = np.random.default_rng(seed + 4242)
         h, w = shape
-        yy, xx = np.mgrid[0:h, 0:w] / float(max(h, w))
+        x, y = np.arange(w) / float(max(h, w)), np.arange(h) / float(max(h, w))
         f = np.zeros(shape)
         for _ in range(24):
-            k = rng.normal(0.0, 12.0, 2)
-            f += np.cos(2 * math.pi * (k[0] * xx + k[1] * yy) + rng.uniform(0, 2 * math.pi))
+            k = rng.normal(0.0, 12.0 * width / 0.059696, 2)         # 12 cycles over the 60 mm probe window
+            a = 2 * math.pi * k[0] * x + rng.uniform(0, 2 * math.pi)
+            b = 2 * math.pi * k[1] * y
+            f += np.outer(np.cos(b), np.cos(a)) - np.outer(np.sin(b), np.sin(a))          # cos(a + b)
         f = (f - f.min()) / max(np.ptp(f), 1e-9)
         return (1.0 - amount * f ** 2).astype(np.float32)
 
@@ -146,7 +163,9 @@ class ProbeRenderer:
         pose = pose or sim.probe_pose()
         A = pose.axes
         meshes = []
-        self.visible = 0
+        self.visible = self.inside = 0
+        self.boxes = []
+        self.tile_boxes = {t: [] for t in self.tiles}
         if sim.n:
             st = sim.state(("pos", "head", "wave_phase", "wave_amp", "bend_kind", "bend_timer", "bend_sign"))
             q = pose.to_probe(st["pos"])
@@ -154,9 +173,11 @@ class ProbeRenderer:
             sel = ((np.abs(q[:, 0]) < 0.5 * pr.gap + L) & (np.abs(q[:, 1]) < 0.5 * pr.win_w + L)
                    & (np.abs(q[:, 2]) < 0.5 * pr.win_h + L))
             idx = np.flatnonzero(sel)
+            self.inside = int(sim.in_slab(st["pos"], pose).sum())
             if len(idx):
                 wc, ws = sim.bend_weights(st["bend_kind"][idx], st["bend_timer"][idx], st["bend_sign"][idx])
                 Rp = np.einsum("ji,njk->nik", A, heading_matrices(st["head"][idx]))
+                Rp = Rp @ roll_matrices(sim.pop.traits["roll"][idx])
                 for j, i in enumerate(idx):
                     morph, tail_amp, rod_bend = self._morph(int(i))
                     if morph.kind == KIND_ROD:
@@ -164,7 +185,14 @@ class ProbeRenderer:
                     else:
                         lp = LG.Pose(phase=float(st["wave_phase"][i]), amp=float(st["wave_amp"][i]),
                                      tail_amp=tail_amp, bend_c=float(wc[j]), bend_s=float(ws[j]))
-                    meshes.append(LG.larva_mesh(morph, lp, "high").transformed(Rp[j], q[i]))
+                    md = LG.larva_mesh(morph, lp, "high").transformed(Rp[j], q[i])
+                    meshes.append(md)
+                    box = larva_box(i, md, q[i, 0], pr.gap, self.cfg.pixel_size, self.cfg.resolution)
+                    if box is not None:
+                        self.boxes.append(box)
+                        for t, b in tile_boxes(box, md, pr.gap, self.cfg.pixel_size, self.cfg.resolution,
+                                               self.tiles, self.tile):
+                            self.tile_boxes[t].append(b)
                 self.visible = len(idx)
         md = LG.MeshData.merge(meshes)
         mesh_from_arrays("MS_PR_Larvae", md.verts, md.faces, md.parts, me=self.b.pr_larvae.data)
@@ -178,7 +206,8 @@ class ProbeRenderer:
             return LG.MeshData.empty()
         q = pose.to_probe(ps["pos"])
         s = ps["size"]
-        sel = (np.abs(q[:, 1]) < 0.5 * pr.win_w + s) & (np.abs(q[:, 2]) < 0.5 * pr.win_h + s)
+        sel = ((np.abs(q[:, 1]) < 0.5 * pr.win_w + s) & (np.abs(q[:, 2]) < 0.5 * pr.win_h + s)
+               & (ps["pos"][:, 2] < sim.tank.water_level))
         out = []
         A = pose.axes
         for kind, base in self._pmesh.items():

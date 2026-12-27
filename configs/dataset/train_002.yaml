@@ -1,0 +1,12 @@
+# sea_bass 2-6 DPH, 121/L, cylindrical_1m3, diapason_dirty, rotifer 18.8/mL, artemia 0/mL
+name: train_002
+seed: 727293
+tank: cylindrical_1m3
+rigs: [diapason_dirty]
+cohorts:
+  - {species: sea_bass, dph: [2, 6], density_per_l: 121}
+dead_fraction: 0.024
+patchiness: {sigma: 0.51, length_m: 0.27}
+particles: {rotifer_per_ml: 18.8, artemia_per_ml: 0, debris_per_ml: 0.39, bubble_per_ml: 0.018}
+mount: {arm_length: 0.30}
+render: {output: output/train, duration_s: 60, probe_every: 20}

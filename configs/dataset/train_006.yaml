@@ -1,0 +1,13 @@
+# meagre 17-19 DPH, 56/L, mvp_aquarium, diapason_soft, rotifer 11.0/mL, artemia 0.52/mL
+name: train_006
+seed: 305800
+tank: mvp_aquarium
+rigs: [diapason_soft]
+cohorts:
+  - {species: meagre, dph: [17, 19], density_per_l: 56}
+dead_fraction: 0.004
+patchiness: {sigma: 0.60, length_m: 0.29}
+particles: {rotifer_per_ml: 11.0, artemia_per_ml: 0.52, debris_per_ml: 0.62, bubble_per_ml: 0.08}
+mount: {positions: [[-0.15, 0.0], [0.0, 0.0], [0.15, 0.0]], head_yaw_offset_deg: 0}
+protocol: {passes_per_position: 6, pause_depth_frac: 0.0, swing_time_s: 3.0}
+render: {output: output/train, duration_s: 60, probe_every: 20}

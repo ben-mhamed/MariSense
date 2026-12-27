@@ -1,0 +1,12 @@
+# sea_bream 16-20 DPH, 72/L, raceway_rect, diapason_sharp, rotifer 14.5/mL, artemia 1.96/mL
+name: val_002
+seed: 793379
+tank: raceway_rect
+rigs: [diapason_sharp]
+cohorts:
+  - {species: sea_bream, dph: [16, 20], density_per_l: 72}
+dead_fraction: 0.034
+patchiness: {sigma: 0.55, length_m: 0.21}
+particles: {rotifer_per_ml: 14.5, artemia_per_ml: 1.96, debris_per_ml: 0.88, bubble_per_ml: 0.196}
+mount: {rim_angle_deg: 90, arm_length: 0.30, arm_angles_deg: [-50, 0, 50]}
+render: {output: output/val, duration_s: 60, probe_every: 20}

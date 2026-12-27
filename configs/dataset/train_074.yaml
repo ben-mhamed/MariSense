@@ -1,0 +1,12 @@
+# meagre 5-8 DPH, 85/L, raceway_rect, diapason_probe, rotifer 4.7/mL, artemia 0/mL
+name: train_074
+seed: 676848
+tank: raceway_rect
+rigs: [diapason_probe]
+cohorts:
+  - {species: meagre, dph: [5, 8], density_per_l: 85}
+dead_fraction: 0.027
+patchiness: {sigma: 0.32, length_m: 0.21}
+particles: {rotifer_per_ml: 4.7, artemia_per_ml: 0, debris_per_ml: 0.42, bubble_per_ml: 0.061}
+mount: {rim_angle_deg: 90, arm_length: 0.30, arm_angles_deg: [-50, 0, 50]}
+render: {output: output/train, duration_s: 60, probe_every: 20}

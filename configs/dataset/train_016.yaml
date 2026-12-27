@@ -1,0 +1,12 @@
+# meagre 27-28 DPH, 102/L, raceway_rect, diapason_probe, rotifer 0.1/mL, artemia 0.51/mL
+name: train_016
+seed: 982583
+tank: raceway_rect
+rigs: [diapason_probe]
+cohorts:
+  - {species: meagre, dph: [27, 28], density_per_l: 102}
+dead_fraction: 0.043
+patchiness: {sigma: 0.39, length_m: 0.19}
+particles: {rotifer_per_ml: 0.1, artemia_per_ml: 0.51, debris_per_ml: 0.7, bubble_per_ml: 0.056}
+mount: {rim_angle_deg: 90, arm_length: 0.30, arm_angles_deg: [-50, 0, 50]}
+render: {output: output/train, duration_s: 60, probe_every: 20}

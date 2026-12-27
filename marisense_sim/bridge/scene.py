@@ -1,7 +1,7 @@
 """Scene construction.
 
 Main scene  (collection "MariSense"): tank, water body, light, larva + particle instancers
-            (Geometry Nodes, pose banks), Diapason probe model, colour cameras.
+            (Geometry Nodes, pose banks), Diapason probe or chamber model, colour cameras.
 Probe scene ("MS_ProbeRender"): static, in probe coordinates. Orthographic camera on
             window A, collimated backlight on window B, water slab, and two meshes rebuilt
             every frame with the exact larvae and particles inside the gap.
@@ -16,7 +16,8 @@ import bpy
 from mathutils import Matrix
 
 from ..core import larva_geom as LG
-from ..core.species import KIND_ROD
+from ..core.rig import ChamberRig
+from ..core.species import KIND_LARVA, KIND_ROD, KIND_SHRIMP
 from . import materials as M
 from .util import box_arrays, get_collection, mesh_from_arrays, new_object, remove_collection, to_matrix
 
@@ -170,8 +171,7 @@ class SceneBuilder:
                 continue
             dph = tr["dph"][sel]
             lo, hi = float(dph.min()), float(dph.max())
-            rod = sp.kind == KIND_ROD
-            nb = 1 if rod else int(np.clip(math.ceil((hi - lo) / 3.0) + 1, 1, 6))
+            nb = 1 if sp.kind != KIND_LARVA else int(np.clip(math.ceil((hi - lo) / 3.0) + 1, 1, 6))
             centres = np.linspace(lo, hi, nb) if nb > 1 else np.array([0.5 * (lo + hi)])
             b = np.abs(dph[:, None] - centres[None]).argmin(axis=1)
             sb = tr["swim_bladder"][sel].astype(np.int64)
@@ -183,7 +183,7 @@ class SceneBuilder:
                     t0 = sp.traits(np.array([centres[bi]]))
                     morph = LG.Morph.from_traits(t0, 0, seed=1000 + k)
                     morph.swim_bladder = bool(sbv)
-                    self._make_bank_group(k, morph, float(t0["tail_amplitude"][0]), rod, rgb)
+                    self._make_bank_group(k, morph, float(t0["tail_amplitude"][0]), rgb)
                     self.group_id[members] = k
                     lengths.append(morph.length)
                     k += 1
@@ -199,8 +199,9 @@ class SceneBuilder:
                 me.materials.append(m)
             new_object(f"MS_PP_{kind:04d}", me, pbank)
 
-    def _make_bank_group(self, k: int, morph, tail_amp: float, rod: bool, mats):
-        poses = LG.bank_poses(tail_amp)
+    def _make_bank_group(self, k: int, morph, tail_amp: float, mats):
+        rod, shrimp = morph.kind == KIND_ROD, morph.kind == KIND_SHRIMP
+        poses = LG.shrimp_bank_poses() if shrimp else LG.bank_poses(tail_amp)
         shared = None
         for j, pose in enumerate(poses):
             name = f"MS_PB_{k * LG.BANK_POSES + j:05d}"
@@ -212,7 +213,9 @@ class SceneBuilder:
                 for m in mats:
                     me.materials.append(m)
                 shared = me
-            new_object(name, me, self.c_lbank)
+            ob = new_object(name, me, self.c_lbank)
+            if shrimp:                      # tens of thousands are drawn: the probe view keeps full detail
+                ob.modifiers.new("MS_LowDetail", "DECIMATE").ratio = 0.1
 
     # ------------------------------------------------------------------ instancers
     def _build_instancers(self):
@@ -232,6 +235,9 @@ class SceneBuilder:
         self.probe_empty = bpy.data.objects.new("MS_Probe", None)
         self.c_probe.objects.link(self.probe_empty)
         self.probe_empty.empty_display_size = 0.02
+        if isinstance(pr, ChamberRig):
+            self._build_chamber(pr)
+            return
         plastic = M.diffuse_material("MS_ProbePlastic", (0.86, 0.87, 0.89), 0.35)
         window = M.diffuse_material("MS_ProbeWindow", (0.04, 0.06, 0.08), 0.6)
         metal = M.diffuse_material("MS_ProbeRod", (0.55, 0.57, 0.60), 0.3)
@@ -259,6 +265,25 @@ class SceneBuilder:
         slab.parent = self.probe_empty
         slab.display_type = "WIRE"
         slab.hide_render = True
+
+    def _build_chamber(self, pr):
+        """Four walls (window and light panel dark / bright, sides clear) and a support rod."""
+        mats = {"CameraWindow": M.diffuse_material("MS_ProbeWindow", (0.04, 0.06, 0.08), 0.6),
+                "LightPanel": M.diffuse_material("MS_ChamberLight", (0.95, 0.95, 0.90), 0.6)}
+        clear = M.diffuse_material("MS_ChamberWall", (0.55, 0.75, 0.85), 0.3)
+        parts = [(name, c, h, mats.get(name, clear)) for name, c, h in pr.walls()]
+        r, top = 0.005, self.sim.tank.cfg.wall_height
+        z0, z1 = 0.5 * pr.win_h, max(top - pr.cfg.center[2], 0.5 * pr.win_h + 0.02)
+        parts.append(("Rod", (0.0, -0.5 * pr.win_w - 0.5 * pr.wall, 0.5 * (z0 + z1)), (r, r, 0.5 * (z1 - z0)),
+                      M.diffuse_material("MS_ProbeRod", (0.55, 0.57, 0.60), 0.3)))
+        for name, c, h, mat in parts:
+            V, F = box_arrays(c, h)
+            me = mesh_from_arrays(f"MS_{name}", V, F, smooth=False)
+            me.materials.append(mat)
+            ob = new_object(f"MS_{name}", me, self.c_probe)
+            ob.parent = self.probe_empty
+            if name != "Rod":
+                ob.display_type = "WIRE"          # the larvae inside stay visible
 
     # ------------------------------------------------------------------ cameras
     def _build_cameras(self):

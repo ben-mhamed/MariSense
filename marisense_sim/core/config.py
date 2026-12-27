@@ -5,7 +5,7 @@ MARISENSE_CONFIG_DIR):
 
     species/<name>.yaml   biology tables per species, indexed by DPH
     tanks/<name>.yaml     tank geometry, aeration, circulation, lighting
-    rigs/<name>.yaml      sensor rigs: `type: probe` (Diapason) or `type: camera`
+    rigs/<name>.yaml      sensor rigs: `type: probe` (Diapason), `type: chamber` (fixed) or `type: camera`
     runs/<name>.yaml      a scenario: tank + rigs + cohorts + densities + render settings
 
 Unknown keys are rejected so that typos fail loudly instead of being ignored.
@@ -16,6 +16,7 @@ import copy
 import dataclasses
 import os
 import types
+import math
 import typing
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -169,9 +170,9 @@ class TankConfig:
 
 # --------------------------------------------------------------------------- species
 
-SPECIES_KINDS = ("larva", "rod")
+SPECIES_KINDS = ("larva", "rod", "shrimp")
 
-# Tables indexed by `dph`; required for kind=larva, optional (zeros) for kind=rod.
+# Tables indexed by `dph`; required for kind=larva, optional (zeros) for the other kinds.
 SPECIES_TABLES = (
     "body_depth", "eye_diameter", "yolk_length", "yolk_depth", "oil_diameter_mm",
     "fin_fold", "pigment_spots",
@@ -180,6 +181,31 @@ SPECIES_TABLES = (
     "depth_preference", "depth_spread", "phototaxis", "rheotaxis", "startle_threshold",
     "strike_rate",
 )
+
+
+@dataclass
+class ShrimpSwimConfig:
+    """Three-state swimming of shrimp larvae (active, drift, burst), from Shrimp_Simulator."""
+    speed_mm_s: float = 5.0                 # active swimming: normal distribution over the larvae
+    speed_std_mm_s: float = 1.5
+    speed_range_mm_s: tuple[float, float] = (1.0, 10.0)
+    drift_speed_factor: float = 0.1         # speed relative to active swimming
+    burst_speed_factor: float = 3.0
+    active_to_drift: float = 0.4            # transition rates, 1/s
+    drift_to_active: float = 0.8
+    active_to_burst: float = 0.05
+    burst_to_active: float = 2.0
+    directional_noise: float = 0.7          # rad / sqrt(s)
+    phototaxis: float = 0.0                 # 1/s, turning towards the lamp
+    vertical_drift_mm_s: float = 0.0
+    limb_cycle_s: float = 1.0               # duration of the stored pose cycle
+    limb_cycle_cv: float = 0.10
+
+    def validate(self, where):
+        _require(0 <= self.speed_range_mm_s[0] <= self.speed_range_mm_s[1], where, "speed_range_mm_s: [min, max]")
+        _require(min(self.active_to_drift, self.drift_to_active, self.active_to_burst, self.burst_to_active) >= 0,
+                 where, "transition rates must be >= 0")
+        _require(self.limb_cycle_s > 0, where, "limb_cycle_s > 0")
 
 
 @dataclass
@@ -228,6 +254,9 @@ class SpeciesConfig:
     # kind = rod (nylon phantoms)
     rod_diameter_mm: float = 0.25
     rod_sink_mm_s: float = 0.5
+    # kind = shrimp (one imported body per developmental stage)
+    mesh: str = ""                                # assets/shrimp/<mesh>.npz
+    swim: ShrimpSwimConfig = field(default_factory=ShrimpSwimConfig)
 
     def validate(self, where):
         _require(self.kind in SPECIES_KINDS, where, f"kind must be one of {SPECIES_KINDS}")
@@ -235,6 +264,7 @@ class SpeciesConfig:
         _require(n >= 1, where, "dph table is empty")
         _require(all(b > a for a, b in zip(self.dph, self.dph[1:])), where, "dph must be strictly increasing")
         _require(len(self.length_mm) == n, where, "length_mm must have the same length as dph")
+        _require(self.kind != "shrimp" or bool(self.mesh), where, "kind shrimp needs `mesh`")
         for name in SPECIES_TABLES:
             tab = getattr(self, name)
             if tab is None:
@@ -291,36 +321,59 @@ class ProtocolConfig:
 
 
 @dataclass
-class ProbeRigConfig:
+class ShadowRigConfig:
+    """Shadowgraph optics and sensor, shared by the dip probe and the fixed chamber."""
     type: str
     name: str
-    gap: float = 0.040
+    gap: float = 0.040                                   # optical path through the water
     window: tuple[float, float] = (0.060, 0.030)        # width (y), height (z)
     pixel_size: float = 41.0e-6
     resolution: tuple[int, int] = (1456, 728)
     numerical_aperture: float = 0.0026
     source_divergence: float = 0.012                     # rad, Gaussian angular profile
-    prong: tuple[float, float, float] = (0.035, 0.080, 0.200)   # thickness, depth, height
-    cap: tuple[float, float, float] = (0.110, 0.080, 0.060)     # width, depth, height
-    window_center_height: float = 0.045                 # above the prong bottom
     fps: float = 20.0
     strobe_s: float = 50.0e-6
     wavelength_nm: float = 850.0
     water_absorption_per_m: float = 4.3
-    dipole_radius: float = 0.03
     turbidity_per_m: float = 0.0
     window_fouling: float = 0.0                          # 0..1 coverage of absorbing specks
-    mount: ProbeMountConfig = field(default_factory=ProbeMountConfig)
-    protocol: ProtocolConfig = field(default_factory=ProtocolConfig)
     sensor: SensorConfig = field(default_factory=SensorConfig)
 
     def validate(self, where):
-        _require(self.type == "probe", where, "type must be 'probe'")
         _require(self.gap > 0 and self.window[0] > 0 and self.window[1] > 0, where, "bad window/gap")
         fov = (self.resolution[0] * self.pixel_size, self.resolution[1] * self.pixel_size)
         for k in (0, 1):
             _require(abs(fov[k] - self.window[k]) / self.window[k] < 0.15, where,
                      f"resolution x pixel_size ({fov[k]*1e3:.1f} mm) does not match window ({self.window[k]*1e3:.1f} mm)")
+
+
+@dataclass
+class ProbeRigConfig(ShadowRigConfig):
+    prong: tuple[float, float, float] = (0.035, 0.080, 0.200)   # thickness, depth, height
+    cap: tuple[float, float, float] = (0.110, 0.080, 0.060)     # width, depth, height
+    window_center_height: float = 0.045                 # above the prong bottom
+    dipole_radius: float = 0.03
+    mount: ProbeMountConfig = field(default_factory=ProbeMountConfig)
+    protocol: ProtocolConfig = field(default_factory=ProtocolConfig)
+
+    def validate(self, where):
+        _require(self.type == "probe", where, "type must be 'probe'")
+        super().validate(where)
+
+
+@dataclass
+class ChamberRigConfig(ShadowRigConfig):
+    """Fixed chamber: camera window in front, light panel behind, open at the top and the bottom.
+    The inner volume is gap x window; the camera looks along the horizontal direction `yaw_deg`."""
+    center: tuple[float, float, float] = (0.5, 0.0, 0.3)        # tank coordinates
+    yaw_deg: float = 90.0
+    wall_thickness: float = 0.003
+    through_flow_mm_s: float = 5.0     # mean upward speed of the water inside (renews the sample)
+
+    def validate(self, where):
+        _require(self.type == "chamber", where, "type must be 'chamber'")
+        _require(self.wall_thickness > 0, where, "wall_thickness > 0")
+        super().validate(where)
 
 
 @dataclass
@@ -347,7 +400,7 @@ class CameraRigConfig:
             _require(self.position is not None, where, "inwater camera needs position")
 
 
-RigConfig = ProbeRigConfig | CameraRigConfig
+RigConfig = ProbeRigConfig | ChamberRigConfig | CameraRigConfig
 
 
 # --------------------------------------------------------------------------- runs
@@ -395,6 +448,18 @@ class RenderConfig:
     camera_denoise: bool = False
     max_frames: int = 0           # 0 = no limit (per rig)
     only_imaging: bool = True     # probe: render only while descending/ascending/pausing under water
+    min_visible: float = 0.3      # probe labels: larvae with a smaller visible fraction get no box
+    tile: tuple[int, int] = (0, 0)     # also cut every probe image into tiles of this width x height, px (0, 0 = no)
+    tile_overlap: int = 120       # least overlap of neighbouring tiles, px: more than the largest larva
+    tile_count: int = 0           # > 0: save only this many tiles of each image, at random places that do not
+                                  # overlap, as the probe images of the run; the full image is not kept
+
+    def validate(self, where):
+        _require(0.0 <= self.min_visible <= 1.0, where, "min_visible in [0, 1]")
+        _require(tuple(self.tile) == (0, 0) or 0 <= self.tile_overlap < min(self.tile), where,
+                 "tile sizes > tile_overlap >= 0 (or tile [0, 0])")
+        _require(self.tile_count >= 0 and (self.tile_count == 0 or min(self.tile) > 0), where,
+                 "tile_count >= 0, and a tile size with it")
 
 
 @dataclass
@@ -427,9 +492,10 @@ class Scenario:
     rigs: dict[str, RigConfig]
 
     @property
-    def probe(self) -> tuple[str, ProbeRigConfig] | None:
+    def probe(self) -> tuple[str, ShadowRigConfig] | None:
+        """The shadowgraph device of the run: the dip probe or the fixed chamber."""
         for name, rig in self.rigs.items():
-            if isinstance(rig, ProbeRigConfig):
+            if isinstance(rig, ShadowRigConfig):
                 return name, rig
         return None
 
@@ -488,9 +554,11 @@ def load_rig(name: str, root: Path | None = None, overrides: dict | None = None)
     kind = data.get("type")
     if kind == "probe":
         return from_dict(ProbeRigConfig, data, str(path))
+    if kind == "chamber":
+        return from_dict(ChamberRigConfig, data, str(path))
     if kind == "camera":
         return from_dict(CameraRigConfig, data, str(path))
-    raise ConfigError(f"{path}: type must be 'probe' or 'camera', got {kind!r}")
+    raise ConfigError(f"{path}: type must be 'probe', 'chamber' or 'camera', got {kind!r}")
 
 
 def load_run_dict(name_or_path: str | Path, root: Path | None = None) -> dict:
@@ -524,6 +592,13 @@ def load_scenario(run: str | Path | dict, root: Path | None = None) -> Scenario:
         if isinstance(rig, ProbeRigConfig) and over:
             rig = load_rig(r, root, over)
         rigs[r] = rig
-    n_probes = sum(isinstance(r, ProbeRigConfig) for r in rigs.values())
-    _require(n_probes <= 1, where, "at most one probe rig per run")
+    n_probes = sum(isinstance(r, ShadowRigConfig) for r in rigs.values())
+    _require(n_probes <= 1, where, "at most one probe or chamber rig per run")
+    for r in rigs.values():
+        if isinstance(r, ShadowRigConfig):
+            _require(all(t <= n for t, n in zip(rc.render.tile, r.resolution)), where,
+                     f"render.tile not larger than the image {tuple(r.resolution)}")
+            if rc.render.tile_count:
+                fit = math.prod(n // t for t, n in zip(rc.render.tile, r.resolution))
+                _require(rc.render.tile_count <= fit, where, f"render.tile_count at most {fit} for this image")
     return Scenario(run=rc, tank=tank, species=species, rigs=rigs)

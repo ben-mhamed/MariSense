@@ -16,15 +16,18 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
 from .tank import orient_outward
 
 PART_NAMES = ("body", "eye", "yolk", "oil", "swim_bladder", "gut", "notochord", "pigment",
-              "nylon", "rotifer", "artemia", "debris", "bubble")
+              "nylon", "rotifer", "artemia", "debris", "bubble",
+              "shrimp_body", "shrimp_shell", "shrimp_limb", "shrimp_seta", "shrimp_gut")
 (PART_BODY, PART_EYE, PART_YOLK, PART_OIL, PART_SWIMBLADDER, PART_GUT, PART_NOTOCHORD,
- PART_PIGMENT, PART_NYLON, PART_ROTIFER, PART_ARTEMIA, PART_DEBRIS, PART_BUBBLE) = range(13)
+ PART_PIGMENT, PART_NYLON, PART_ROTIFER, PART_ARTEMIA, PART_DEBRIS, PART_BUBBLE,
+ PART_SHRIMP_BODY, PART_SHRIMP_SHELL, PART_SHRIMP_LIMB, PART_SHRIMP_SETA, PART_SHRIMP_GUT) = range(18)
 
 S0 = 0.35
 
@@ -81,8 +84,9 @@ class Morph:
     swim_bladder: bool = False
     gut: bool = True
     pigment_spots: int = 12
-    kind: int = 0                   # 0 larva, 1 rod (nylon phantom)
+    kind: int = 0                   # 0 larva, 1 rod (nylon phantom), 2 shrimp
     rod_diameter: float = 0.0       # m
+    mesh_id: int = 0                # shrimp: index from shrimp_mesh_id()
     seed: int = 0
 
     @classmethod
@@ -94,7 +98,7 @@ class Morph:
             oil_diameter=float(tr["oil_diameter"][i]), fin_fold=float(tr["fin_fold"][i]),
             swim_bladder=bool(tr["swim_bladder"][i]), gut=bool(tr["mouth_open"][i]),
             pigment_spots=int(tr["pigment_spots"][i]), kind=int(tr["kind"][i]),
-            rod_diameter=float(tr["rod_diameter"][i]), seed=int(seed),
+            rod_diameter=float(tr["rod_diameter"][i]), mesh_id=int(tr["mesh_id"][i]), seed=int(seed),
         )
 
 
@@ -228,6 +232,8 @@ def _tube_along(ml: Midline, s0: float, s1: float, n_s: int, n_t: int, radius_fn
 def larva_mesh(m: Morph, pose: Pose, lod: str = "high") -> MeshData:
     if m.kind == 1:
         return rod_mesh(m, pose, lod)
+    if m.kind == 2:
+        return shrimp_mesh(m, pose)
     cfg = LODS[lod]
     L = m.length
     ml = Midline(L, pose)
@@ -342,6 +348,29 @@ def rod_mesh(m: Morph, pose: Pose, lod: str = "high") -> MeshData:
     return MeshData(V.astype(np.float32), F.astype(np.int32), np.full(len(F), PART_NYLON, np.uint8))
 
 
+# --------------------------------------------------------------------------- shrimp (imported poses)
+
+SHRIMP_DIR = Path(__file__).resolve().parents[2] / "assets" / "shrimp"
+_SHRIMP_NAMES: list[str] = []
+_SHRIMP_DATA: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
+
+
+def shrimp_mesh_id(name: str) -> int:
+    """Load assets/shrimp/<name>.npz (written by scripts/import_shrimp.py) once; returns its index."""
+    if name not in _SHRIMP_NAMES:
+        with np.load(SHRIMP_DIR / f"{name}.npz") as z:
+            _SHRIMP_DATA.append((z["verts"], z["faces"], z["parts"]))
+        _SHRIMP_NAMES.append(name)
+    return _SHRIMP_NAMES.index(name)
+
+
+def shrimp_mesh(m: Morph, pose: Pose) -> MeshData:
+    """Pose of the swimming cycle nearest to pose.phase, scaled to the larva's body length."""
+    V, F, parts = _SHRIMP_DATA[m.mesh_id]
+    k = int(pose.phase / (2.0 * math.pi) * len(V)) % len(V)
+    return MeshData(V[k] * np.float32(m.length), F, parts)
+
+
 # --------------------------------------------------------------------------- pose bank
 
 def bank_poses(tail_amp: float, wavelength: float = 0.9) -> list[Pose]:
@@ -350,6 +379,15 @@ def bank_poses(tail_amp: float, wavelength: float = 0.9) -> list[Pose]:
     poses.append(Pose(amp=0.12, tail_amp=tail_amp, wavelength=wavelength))
     poses += [Pose(bend_c=0.8), Pose(bend_c=-0.8), Pose(bend_s=0.8), Pose(bend_s=-0.8)]
     return poses
+
+
+def shrimp_bank_poses() -> list[Pose]:
+    """BANK_POSES poses spread over the swimming cycle."""
+    return [Pose(phase=2.0 * math.pi * (k + 0.5) / BANK_POSES) for k in range(BANK_POSES)]
+
+
+def shrimp_bank_pose_index(phase) -> np.ndarray:
+    return np.floor(np.asarray(phase) / (2.0 * math.pi) * BANK_POSES).astype(np.int64) % BANK_POSES
 
 
 def bank_pose_index(amp, phase, bend_c, bend_s) -> np.ndarray:

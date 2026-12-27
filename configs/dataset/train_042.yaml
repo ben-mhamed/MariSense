@@ -1,0 +1,12 @@
+# sea_bream 2-6 DPH, 27/L, raceway_rect, diapason_probe, rotifer 11.2/mL, artemia 0/mL
+name: train_042
+seed: 489759
+tank: raceway_rect
+rigs: [diapason_probe]
+cohorts:
+  - {species: sea_bream, dph: [2, 6], density_per_l: 27}
+dead_fraction: 0.01
+patchiness: {sigma: 0.36, length_m: 0.27}
+particles: {rotifer_per_ml: 11.2, artemia_per_ml: 0, debris_per_ml: 0.4, bubble_per_ml: 0.123}
+mount: {rim_angle_deg: 90, arm_length: 0.30, arm_angles_deg: [-50, 0, 50]}
+render: {output: output/train, duration_s: 60, probe_every: 20}

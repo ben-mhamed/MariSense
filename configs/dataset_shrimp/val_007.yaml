@@ -1,0 +1,12 @@
+# 98/L, shrimp_chamber_sharp, rotifer 1.6/mL
+name: val_007
+seed: 135688
+tank: shrimp_3m
+rigs: [shrimp_chamber_sharp]
+cohorts:
+  - {species: shrimp, dph: [5, 5], density_per_l: 98}
+dead_fraction: 0.03
+patchiness: {sigma: 0.59, length_m: 0.18}
+particles: {rotifer_per_ml: 1.6, artemia_per_ml: 0, debris_per_ml: 0.81, bubble_per_ml: 0.01}
+sim: {dt: 0.01, warmup_s: 20}
+render: {output: output/val, duration_s: 1, probe_every: 30, tile: [1456, 728], tile_count: 10}

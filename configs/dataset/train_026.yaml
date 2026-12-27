@@ -1,0 +1,12 @@
+# sea_bass 21-25 DPH, 10/L, raceway_rect, diapason_dirty, rotifer 2.6/mL, artemia 0.44/mL
+name: train_026
+seed: 145662
+tank: raceway_rect
+rigs: [diapason_dirty]
+cohorts:
+  - {species: sea_bass, dph: [21, 25], density_per_l: 10}
+dead_fraction: 0.036
+patchiness: {sigma: 0.26, length_m: 0.28}
+particles: {rotifer_per_ml: 2.6, artemia_per_ml: 0.44, debris_per_ml: 0.4, bubble_per_ml: 0.089}
+mount: {rim_angle_deg: 90, arm_length: 0.30, arm_angles_deg: [-50, 0, 50]}
+render: {output: output/train, duration_s: 60, probe_every: 20}

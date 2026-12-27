@@ -1,0 +1,12 @@
+# sea_bream 24-28 DPH, 14/L, cylindrical_1m3, diapason_probe, rotifer 0.7/mL, artemia 0.45/mL
+name: train_081
+seed: 997674
+tank: cylindrical_1m3
+rigs: [diapason_probe]
+cohorts:
+  - {species: sea_bream, dph: [24, 28], density_per_l: 14}
+dead_fraction: 0.043
+patchiness: {sigma: 0.26, length_m: 0.30}
+particles: {rotifer_per_ml: 0.7, artemia_per_ml: 0.45, debris_per_ml: 0.27, bubble_per_ml: 0.038}
+mount: {arm_length: 0.30}
+render: {output: output/train, duration_s: 60, probe_every: 20}

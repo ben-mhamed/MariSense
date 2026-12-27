@@ -1,0 +1,11 @@
+# meagre 13-15 DPH, 44/L, cylindroconical_3m3, diapason_soft, rotifer 10.9/mL, artemia 0/mL
+name: train_066
+seed: 405579
+tank: cylindroconical_3m3
+rigs: [diapason_soft]
+cohorts:
+  - {species: meagre, dph: [13, 15], density_per_l: 44}
+dead_fraction: 0.028
+patchiness: {sigma: 0.46, length_m: 0.22}
+particles: {rotifer_per_ml: 10.9, artemia_per_ml: 0, debris_per_ml: 0.28, bubble_per_ml: 0.01}
+render: {output: output/train, duration_s: 60, probe_every: 20}

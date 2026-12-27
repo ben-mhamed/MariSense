@@ -166,6 +166,20 @@ def heading_quats(e: np.ndarray) -> np.ndarray:
     return np.stack([w1 * w2, -z1 * y2, w1 * y2, w2 * z1], axis=1).astype(np.float32)
 
 
+def roll_quats(q: np.ndarray, roll: np.ndarray) -> np.ndarray:
+    """q * q_x(roll): turn each body about its own heading first."""
+    w, x, y, z = np.asarray(q, dtype=np.float32).T
+    c, s = np.cos(0.5 * roll), np.sin(0.5 * roll)
+    return np.stack([w * c - x * s, x * c + w * s, y * c + z * s, z * c - y * s], axis=1).astype(np.float32)
+
+
+def roll_matrices(roll: np.ndarray) -> np.ndarray:
+    """(n,3,3) rotations about +x."""
+    c, s = np.cos(roll), np.sin(roll)
+    o, i = np.zeros_like(c), np.ones_like(c)
+    return np.stack([np.stack([i, o, o], 1), np.stack([o, c, -s], 1), np.stack([o, s, c], 1)], axis=1)
+
+
 def matrices_to_quats(R: np.ndarray) -> np.ndarray:
     """(n,3,3) rotation matrices -> (n,4) quaternions (w, x, y, z), Blender order."""
     R = np.asarray(R, dtype=np.float64)

@@ -1,0 +1,12 @@
+# sea_bass 3-6 DPH, 186/L, cylindrical_1m3, diapason_soft, rotifer 9.5/mL, artemia 0/mL
+name: val_004
+seed: 270866
+tank: cylindrical_1m3
+rigs: [diapason_soft]
+cohorts:
+  - {species: sea_bass, dph: [3, 6], density_per_l: 186}
+dead_fraction: 0.0
+patchiness: {sigma: 0.33, length_m: 0.12}
+particles: {rotifer_per_ml: 9.5, artemia_per_ml: 0, debris_per_ml: 0.92, bubble_per_ml: 0.173}
+mount: {arm_length: 0.30}
+render: {output: output/val, duration_s: 60, probe_every: 20}

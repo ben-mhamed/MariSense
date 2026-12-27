@@ -1,0 +1,15 @@
+# Round shrimp tank of Shrimp_Simulator: 3 m diameter, 0.6 m of water, 4241 L.
+name: Round shrimp tank (4.2 m3)
+shape: cylindrical
+radius: 1.50
+wall_height: 0.80
+water_level: 0.60
+wall_color: [0.05, 0.08, 0.12]
+air_stones:
+  - [0.0, 0.0, 0.02]
+plume_velocity: 0.10
+circulation: 0.020            # peak rotation, as in Shrimp_Simulator
+turbulence: 0.003
+light_position: [0.0, 0.0, 2.5]
+light_power: 500.0
+light_size: 1.5

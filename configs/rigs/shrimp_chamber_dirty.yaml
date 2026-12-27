@@ -1,0 +1,27 @@
+# Chamber variant for training: stained windows, cloudy water, more sensor noise.
+type: chamber
+name: Fixed 1 L chamber (dirty)
+gap: 0.025                    # inner depth; 0.200 x 0.025 x 0.200 m = 1 L
+window: [0.200, 0.200]        # inner width x height, all of it imaged
+center: [0.5, 0.0, 0.3]       # tank coordinates, as in Shrimp_Simulator
+yaw_deg: 90                   # the camera looks along +y
+wall_thickness: 0.003
+through_flow_mm_s: 5.0        # mean upward speed of the water inside: renews the sample in 40 s
+pixel_size: 41.0e-6           # same scale as the Diapason probe
+resolution: [4878, 4878]      # 0.200 m / 41 um
+numerical_aperture: 0.0026    # object-space NA -> defocus blur b = 2 |dz| NA
+source_divergence: 0.012      # rad, Gaussian angular profile of the collimated 850 nm beam
+fps: 1
+strobe_s: 50.0e-6
+wavelength_nm: 850
+water_absorption_per_m: 4.3
+turbidity_per_m: 6.0
+window_fouling: 0.35
+sensor:
+  bit_depth: 10
+  full_well_e: 6000
+  read_noise_e: 12.0
+  background_level: 0.65
+  prnu: 0.005
+  vignetting: 0.04
+  gain_jitter: 0.02

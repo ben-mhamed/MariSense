@@ -14,8 +14,11 @@ def status_lines() -> list[str]:
     st = STATE.live.stats
     lines = [f"t = {st.get('t', 0.0):7.2f} s   larvae {st.get('larvae', 0):,} (shown {st.get('shown', 0):,})"]
     if "phase" in st:
-        lines.append(f"probe: {st['phase']}  position {st['position']}  pass {max(st['pass_index'], 0)}  "
-                     f"depth {st['depth'] * 100:5.1f} cm")
+        if st["phase"] == "fixed":
+            lines.append(f"chamber: fixed, centre at depth {st['depth'] * 100:5.1f} cm")
+        else:
+            lines.append(f"probe: {st['phase']}  position {st['position']}  pass {max(st['pass_index'], 0)}  "
+                         f"depth {st['depth'] * 100:5.1f} cm")
         lines.append(f"in window {st['in_slab']}   crossings {st['crossings']}   startles {st['startles']}")
     if STATE.running:
         lines.append(f"{STATE.wall_fps:4.1f} fps   x{STATE.realtime:.2f} realtime")
@@ -62,6 +65,10 @@ class MS_PT_probe(Panel):
     bl_label = "Diapason probe"
     bl_parent_id = "MS_PT_main"
 
+    @classmethod
+    def poll(cls, context):          # the fixed chamber has nothing to set
+        return not (STATE.ready and STATE.sim.probe is not None and STATE.sim.probe.folder == "chamber")
+
     def draw(self, context):
         p = context.window_manager.marisense
         lay = self.layout
@@ -95,7 +102,7 @@ class MS_PT_display(Panel):
         col.prop(p, "display_scale")
         col.prop(p, "show_particles")
         row = lay.row(align=True)
-        for mode, label in (("OVERVIEW", "Tank"), ("TOP", "Top cam"), ("PROBE", "Probe")):
+        for mode, label in (("OVERVIEW", "Tank"), ("TOP", "Top cam"), ("PROBE", "Probe / chamber")):
             row.operator("marisense.view", text=label).mode = mode
 
 

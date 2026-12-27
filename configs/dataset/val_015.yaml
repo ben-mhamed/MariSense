@@ -1,0 +1,12 @@
+# sea_bream 24-26 DPH, 96/L, cylindrical_1m3, diapason_dirty, rotifer 0.0/mL, artemia 1.97/mL
+name: val_015
+seed: 334860
+tank: cylindrical_1m3
+rigs: [diapason_dirty]
+cohorts:
+  - {species: sea_bream, dph: [24, 26], density_per_l: 96}
+dead_fraction: 0.005
+patchiness: {sigma: 0.50, length_m: 0.20}
+particles: {rotifer_per_ml: 0.0, artemia_per_ml: 1.97, debris_per_ml: 0.24, bubble_per_ml: 0.065}
+mount: {arm_length: 0.30}
+render: {output: output/val, duration_s: 60, probe_every: 20}

@@ -1,0 +1,13 @@
+# sea_bream 6-9 DPH, 26/L, mvp_aquarium, diapason_probe, rotifer 19.5/mL, artemia 0/mL
+name: train_035
+seed: 308724
+tank: mvp_aquarium
+rigs: [diapason_probe]
+cohorts:
+  - {species: sea_bream, dph: [6, 9], density_per_l: 26}
+dead_fraction: 0.029
+patchiness: {sigma: 0.58, length_m: 0.18}
+particles: {rotifer_per_ml: 19.5, artemia_per_ml: 0, debris_per_ml: 0.58, bubble_per_ml: 0.014}
+mount: {positions: [[-0.15, 0.0], [0.0, 0.0], [0.15, 0.0]], head_yaw_offset_deg: 0}
+protocol: {passes_per_position: 6, pause_depth_frac: 0.0, swing_time_s: 3.0}
+render: {output: output/train, duration_s: 60, probe_every: 20}

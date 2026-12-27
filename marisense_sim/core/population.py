@@ -41,7 +41,7 @@ class PatchField:
 def _concat_traits(parts: list[dict[str, np.ndarray]]) -> dict[str, np.ndarray]:
     if not parts:
         return {}
-    keys = parts[0].keys()
+    keys = parts[0].keys()          # Species.traits returns the same keys for every kind
     return {k: np.concatenate([p[k] for p in parts]) for k in keys}
 
 

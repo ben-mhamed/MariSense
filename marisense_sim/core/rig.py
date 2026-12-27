@@ -1,7 +1,7 @@
-"""Sensor rigs: the Diapason dip-probe (kinematics + geometry) and perspective cameras.
+"""Sensor rigs: the Diapason dip-probe (kinematics + geometry), the fixed chamber and perspective cameras.
 
-Probe frame (right-handed, metres), origin at the centre of the imaged window:
-    x = optical axis, from the camera prong (x < 0) to the LED prong (x > 0)
+Probe frame, also used for the chamber (right-handed, metres), origin at the centre of the imaged window:
+    x = optical axis, from the camera side (x < 0) to the light side (x > 0)
     y = window width
     z = up
 The sampled slab is |x| <= gap/2, |y| <= window_w/2, |z| <= window_h/2.
@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .config import CameraRigConfig, ConfigError, ProbeRigConfig
+from .config import CameraRigConfig, ChamberRigConfig, ConfigError, ProbeRigConfig, ShadowRigConfig
 from .tank import Tank
 
 IMAGING_KINDS = ("descent", "ascent", "pause")
@@ -93,6 +93,8 @@ def _trapezoid_s(tau: float, T: float, vmax: float, accel: float, distance: floa
 
 class ProbeRig:
     """Diapason geometry, sampling positions and the measuring cycle."""
+
+    folder = "probe"          # output folder of its images
 
     def __init__(self, cfg: ProbeRigConfig, tank: Tank):
         self.cfg = cfg
@@ -284,6 +286,59 @@ class ProbeRig:
                  f"stops: top z={self.z_top:.3f} m, bottom z={[round(float(z), 3) for z in self.z_bottom]}",
                  f"cycle duration: {self.duration:.1f} s"]
         return "\n".join(lines + self.warnings)
+
+
+class ChamberRig:
+    """Fixed open chamber. Same interface as ProbeRig, but it never moves and always images."""
+
+    folder = "chamber"
+    segments: list[Segment] = []
+    duration = 0.0
+
+    def __init__(self, cfg: ChamberRigConfig, tank: Tank):
+        self.cfg = cfg
+        self.tank = tank
+        self.gap = cfg.gap
+        self.win_w, self.win_h = cfg.window
+        self.wall = cfg.wall_thickness
+        self.warnings: list[str] = []
+        self._pose = ProbePose(np.array(cfg.center, dtype=float), math.radians(cfg.yaw_deg), np.zeros(3),
+                               "fixed", 0, -1, True)
+        hx, hy, hz = 0.5 * self.gap + self.wall, 0.5 * self.win_w + self.wall, 0.5 * self.win_h
+        corners = self._pose.to_world(np.array([[sx * hx, sy * hy, sz * hz]
+                                                for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]))
+        if not np.all(tank.contains(corners)):
+            raise ConfigError(f"chamber at {tuple(cfg.center)}: it must be completely under water, inside the tank")
+
+    @property
+    def volume_l(self) -> float:
+        return self.gap * self.win_w * self.win_h * 1e3
+
+    def walls(self) -> list[tuple[str, tuple, tuple]]:
+        """(name, centre, half size) of the four walls in the probe frame."""
+        t, hx, hy, hz = 0.5 * self.wall, 0.5 * self.gap, 0.5 * self.win_w, 0.5 * self.win_h
+        return [("CameraWindow", (-hx - t, 0.0, 0.0), (t, hy + 2 * t, hz)),
+                ("LightPanel", (hx + t, 0.0, 0.0), (t, hy + 2 * t, hz)),
+                ("SideA", (0.0, -hy - t, 0.0), (hx, t, hz)),
+                ("SideB", (0.0, hy + t, 0.0), (hx, t, hz))]
+
+    def pose(self, t: float) -> ProbePose:
+        return self._pose
+
+    def park_pose(self) -> ProbePose:
+        return self._pose
+
+    def manual_pose(self, position: int, depth: float) -> ProbePose:
+        return self._pose
+
+    def summary(self) -> str:
+        c = self.cfg.center
+        return (f"chamber: {self.volume_l:.2f} L, {self.win_w * 1e3:.0f} x {self.gap * 1e3:.0f} x "
+                f"{self.win_h * 1e3:.0f} mm at ({c[0]:g}, {c[1]:g}, {c[2]:g}) m, fixed")
+
+
+def make_rig(cfg: ShadowRigConfig, tank: Tank) -> ProbeRig | ChamberRig:
+    return ChamberRig(cfg, tank) if isinstance(cfg, ChamberRigConfig) else ProbeRig(cfg, tank)
 
 
 def look_at(position, target, up=(0.0, 0.0, 1.0)) -> np.ndarray:

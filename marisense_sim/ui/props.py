@@ -34,7 +34,7 @@ def _run_changed(self, context):
         sc = config.load_scenario(d)
     except Exception:          # noqa: BLE001
         return
-    if sc.probe:
+    if sc.probe and isinstance(sc.probe[1], config.ProbeRigConfig):
         pc = sc.probe[1].protocol
         self.speed_cm_s = pc.speed * 100.0
         self.passes = pc.passes_per_position

@@ -4,7 +4,8 @@ from __future__ import annotations
 import numpy as np
 
 from ..core import larva_geom as LG
-from .util import heading_quats, pose_matrix, set_points, set_vertex_z
+from ..core.species import KIND_SHRIMP
+from .util import heading_quats, pose_matrix, roll_quats, set_points, set_vertex_z
 
 STATE_FIELDS = ("pos", "head", "wave_phase", "wave_amp", "bend_kind", "bend_timer", "bend_sign")
 
@@ -24,6 +25,8 @@ class LiveView:
         rng = np.random.default_rng(sim.seed + 5)
         self.prio = rng.random(sim.n).astype(np.float32)
         self.length = sim.pop.traits["length"].astype(np.float32) if sim.n else np.zeros(0, np.float32)
+        self.shrimp = sim.pop.traits["kind"] == KIND_SHRIMP if sim.n else np.zeros(0, bool)
+        self.roll = sim.pop.traits["roll"].astype(np.float32) if sim.n else np.zeros(0, np.float32)
         self.stats: dict[str, object] = {}
 
     def _select(self, pos: np.ndarray, pose, cap: int) -> np.ndarray:
@@ -49,10 +52,11 @@ class LiveView:
             idx = self._select(st["pos"], pose, cap)
             wc, ws = sim.bend_weights(st["bend_kind"][idx], st["bend_timer"][idx], st["bend_sign"][idx])
             pidx = LG.bank_pose_index(st["wave_amp"][idx], st["wave_phase"][idx], wc, ws)
+            pidx = np.where(self.shrimp[idx], LG.shrimp_bank_pose_index(st["wave_phase"][idx]), pidx)
             g = b.group_id[idx]
             set_points(b.larva_points.data, st["pos"][idx], {
                 "bank_idx": ("INT", g * LG.BANK_POSES + pidx),
-                "rot": ("QUATERNION", heading_quats(st["head"][idx])),
+                "rot": ("QUATERNION", roll_quats(heading_quats(st["head"][idx]), self.roll[idx])),
                 "scale": ("FLOAT", self.length[idx] / b.bank_len[g] * scale),
             })
             shown = len(idx)

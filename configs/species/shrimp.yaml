@@ -1,0 +1,21 @@
+# Whiteleg shrimp larva, Protozoea III: 60-pose body and swimming model from Shrimp_Simulator.
+# One stage only, so the age (dph) does not change anything. All values are provisional.
+name: Whiteleg shrimp, Protozoea III
+latin: Litopenaeus vannamei
+kind: shrimp
+mesh: protozoea_III           # assets/shrimp/protozoea_III.npz
+dph:       [5.0]
+length_mm: [2.5]              # body, without antennae and rostrum
+length_cv: 0.06
+dead_sink_mm_s: 1.0
+swim:
+  speed_mm_s: 5.0
+  speed_std_mm_s: 1.5
+  speed_range_mm_s: [1.0, 10.0]
+  drift_speed_factor: 0.1
+  burst_speed_factor: 3.0
+  active_to_drift: 0.4
+  drift_to_active: 0.8
+  active_to_burst: 0.05
+  burst_to_active: 2.0
+  directional_noise: 0.7

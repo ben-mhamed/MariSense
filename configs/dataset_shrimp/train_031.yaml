@@ -1,0 +1,12 @@
+# 87/L, shrimp_chamber_soft, rotifer 4.9/mL
+name: train_031
+seed: 479197
+tank: shrimp_3m
+rigs: [shrimp_chamber_soft]
+cohorts:
+  - {species: shrimp, dph: [5, 5], density_per_l: 87}
+dead_fraction: 0.03
+patchiness: {sigma: 0.59, length_m: 0.22}
+particles: {rotifer_per_ml: 4.9, artemia_per_ml: 0, debris_per_ml: 0.86, bubble_per_ml: 0.013}
+sim: {dt: 0.01, warmup_s: 20}
+render: {output: output/train, duration_s: 1, probe_every: 30, tile: [1456, 728], tile_count: 10}

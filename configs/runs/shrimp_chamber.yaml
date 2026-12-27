@@ -1,0 +1,18 @@
+# Shrimp larvae (Protozoea III) at 100/L in the 3 m tank, seen by the fixed 1 L chamber.
+name: shrimp_chamber
+seed: 42
+tank: shrimp_3m
+rigs: [shrimp_chamber]
+cohorts:
+  - {species: shrimp, dph: [5, 5], density_per_l: 100}
+dead_fraction: 0.02
+patchiness: {sigma: 0.3, length_m: 0.25}
+particles: {rotifer_per_ml: 2, artemia_per_ml: 0.0, debris_per_ml: 0.3, bubble_per_ml: 0.02}
+sim: {dt: 0.01, warmup_s: 20, device: auto}
+render:
+  output: output
+  duration_s: 120
+  probe_every: 30             # one image every 30 s: the chamber is fixed, larvae need time to change
+  probe_samples: 32
+  tile: [1456, 728]           # also cut into tiles of the size of the Diapason probe images
+  tile_overlap: 120           # px, more than the largest larva (about 100 px)

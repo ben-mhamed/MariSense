@@ -215,7 +215,7 @@ class MS_OT_view(Operator):
     bl_idname = "marisense.view"
     bl_label = "View"
     mode: EnumProperty(items=[("OVERVIEW", "Overview", "Whole tank"), ("TOP", "Top camera", "Colour camera"),
-                              ("PROBE", "Probe", "Through the Diapason gap (orthographic, as the sensor)")])
+                              ("PROBE", "Probe / chamber", "Through the Diapason gap or the chamber (orthographic, as the sensor)")])
 
     @classmethod
     def poll(cls, context):
@@ -244,8 +244,8 @@ class MS_OT_view(Operator):
 
 class MS_OT_render_probe(Operator):
     bl_idname = "marisense.render_probe"
-    bl_label = "Probe frame"
-    bl_description = "Render the current Diapason image (Cycles shadowgraph + sensor model)"
+    bl_label = "Probe / chamber frame"
+    bl_description = "Render the current shadow image (Cycles shadowgraph + sensor model)"
 
     @classmethod
     def poll(cls, context):
@@ -260,7 +260,7 @@ class MS_OT_render_probe(Operator):
             configure_cycles(STATE.builder.probe_scene, p.probe_samples)
         out = output_root(p) / "snapshots"
         out.mkdir(parents=True, exist_ok=True)
-        path = out / f"probe_t{STATE.sim.t:09.3f}.png"
+        path = out / f"{STATE.sim.probe.folder}_t{STATE.sim.t:09.3f}.png"
         STATE.probe_renderer.render(str(path))
         show_image(context, path)
         self.report({"INFO"}, f"{STATE.probe_renderer.visible} larvae in view -> {path}")

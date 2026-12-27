@@ -11,8 +11,8 @@ import numpy as np
 
 from .config import Scenario
 from .population import spawn_population
-from .rig import CameraRig, ProbePose, ProbeRig
-from .species import Species
+from .rig import CameraRig, ChamberRig, ProbePose, make_rig
+from .species import KIND_SHRIMP, Species
 from .tank import Tank
 from .waves import SurfaceWaves
 
@@ -77,7 +77,7 @@ class Simulation:
 
         probe = scenario.probe
         self.probe_name = probe[0] if probe else None
-        self.probe = ProbeRig(probe[1], self.tank) if probe else None
+        self.probe = make_rig(probe[1], self.tank) if probe else None      # dip probe or fixed chamber
         self.cameras = {name: CameraRig(cfg, self.tank) for name, cfg in scenario.cameras.items()}
         self.waves = SurfaceWaves(self.tank, rc.seed)
 
@@ -158,6 +158,17 @@ class Simulation:
         P = np.zeros((n, self.K.N_PARAMS), dtype=np.float32)
         for c, v in cols.items():
             P[:, int(c)] = v
+        shrimp = tr["kind"] == KIND_SHRIMP
+        self.has_shrimp, self.has_fish = bool(shrimp.any()), not bool(shrimp.all())
+        for k in np.unique(self.pop.species[shrimp]):
+            sel, s = self.pop.species == k, self.species[k].cfg.swim
+            P[sel, int(self.K.P_SHRIMP)] = 1.0
+            for c, v in ((self.K.S_SPEED, tr["swim_speed"][sel]), (self.K.S_LIMB_RATE, tr["limb_rate"][sel]),
+                         (self.K.S_ACTIVE_DRIFT, s.active_to_drift), (self.K.S_DRIFT_ACTIVE, s.drift_to_active),
+                         (self.K.S_ACTIVE_BURST, s.active_to_burst), (self.K.S_BURST_ACTIVE, s.burst_to_active),
+                         (self.K.S_DRIFT_FACTOR, s.drift_speed_factor), (self.K.S_BURST_FACTOR, s.burst_speed_factor),
+                         (self.K.S_NOISE, s.directional_noise), (self.K.P_PHOTO, s.phototaxis)):
+                P[sel, int(c)] = v
         self.params = wp.array(P, dtype=float, device=dev)
 
         f32 = lambda a: wp.array(np.asarray(a, dtype=np.float32), dtype=float, device=dev)  # noqa: E731
@@ -174,6 +185,7 @@ class Simulation:
         self.wave_phase = f32(rng.uniform(0, 2 * math.pi, n))
         self.wave_amp = f32(np.full(n, self.beh["amp_coast"]))
         self.bend_kind = wp.zeros(n, dtype=int, device=dev)
+        self.swim_state = wp.zeros(n, dtype=int, device=dev)       # shrimp: active / drift / burst
         self.bend_timer = f32(np.zeros(n))
         self.bend_sign = f32(np.ones(n))
         self.refractory = f32(np.zeros(n))
@@ -191,6 +203,8 @@ class Simulation:
         pr = self.probe
         rng = self.rng
         half = np.array([0.5 * pr.gap - 0.0005, 0.5 * pr.win_w + 0.012, 0.5 * pr.win_h + 0.025])
+        if isinstance(pr, ChamberRig):          # closed at the sides
+            half = np.array([0.5 * pr.gap - 0.0005, 0.5 * pr.win_w, 0.5 * pr.win_h + 0.005])
         self.particle_half = half
         vol_ml = 8.0 * half.prod() * 1e6
         kind, size, swim, vert, diff = [], [], [], [], []
@@ -258,10 +272,13 @@ class Simulation:
         pp.origin_prev = wp.vec3(*prev)
         pp.ax, pp.ay, pp.az = wp.vec3(*A[:, 0]), wp.vec3(*A[:, 1]), wp.vec3(*A[:, 2])
         pp.vel = wp.vec3(*pose.velocity.astype(np.float32))
-        pp.gap, pp.prong_t, pp.prong_d, pp.prong_h = pr.gap, pr.prong_t, pr.prong_d, pr.prong_h
-        pp.prong_bottom, pp.cap_w, pp.cap_h = pr.prong_bottom, pr.cap_w, pr.cap_h
-        pp.win_w, pp.win_h = pr.win_w, pr.win_h
-        pp.dipole_a = pr.cfg.dipole_radius
+        pp.gap, pp.win_w, pp.win_h = pr.gap, pr.win_w, pr.win_h
+        if isinstance(pr, ChamberRig):
+            pp.chamber, pp.wall, pp.through_flow = 1, pr.wall, pr.cfg.through_flow_mm_s * 1e-3
+        else:
+            pp.prong_t, pp.prong_d, pp.prong_h = pr.prong_t, pr.prong_d, pr.prong_h
+            pp.prong_bottom, pp.cap_w, pp.cap_h = pr.prong_bottom, pr.cap_w, pr.cap_h
+            pp.dipole_a = pr.cfg.dipole_radius
         pp.water_level = self.tank.water_level
         self._origin_prev = origin
 
@@ -294,14 +311,21 @@ class Simulation:
         seed = int((self.seed * 1_000_003 + self.step_count * 7_919) % 2_147_483_647)
         if self.n:
             src, dst = self.cur, 1 - self.cur
-            self.grid.build(points=self.pos[src], radius=self.query_radius)
-            wp.launch(K.larvae_step, dim=self.n, device=self.device, inputs=[
-                self.pos[src], self.head[src], self.pos[dst], self.head[dst],
-                self.speed, self.v_target, self.bout_timer, self.thrust_timer,
-                self.wave_phase, self.wave_amp, self.bend_kind, self.bend_timer, self.bend_sign,
-                self.refractory, self.params, self.grid.id, self.query_radius,
-                self.tank_params, self.flow_params, self.probe_params, self.beh_params,
-                self.stones, float(self.t), float(self.dt), seed, self.counters])
+            if self.has_fish:
+                self.grid.build(points=self.pos[src], radius=self.query_radius)
+                wp.launch(K.larvae_step, dim=self.n, device=self.device, inputs=[
+                    self.pos[src], self.head[src], self.pos[dst], self.head[dst],
+                    self.speed, self.v_target, self.bout_timer, self.thrust_timer,
+                    self.wave_phase, self.wave_amp, self.bend_kind, self.bend_timer, self.bend_sign,
+                    self.refractory, self.params, self.grid.id, self.query_radius,
+                    self.tank_params, self.flow_params, self.probe_params, self.beh_params,
+                    self.stones, float(self.t), float(self.dt), seed, self.counters])
+            if self.has_shrimp:
+                wp.launch(K.shrimp_step, dim=self.n, device=self.device, inputs=[
+                    self.pos[src], self.head[src], self.pos[dst], self.head[dst],
+                    self.speed, self.wave_phase, self.swim_state, self.params,
+                    self.tank_params, self.flow_params, self.probe_params, self.stones,
+                    float(self.t), float(self.dt), seed, self.counters])
             self.cur = dst
         if self.n_particles:
             wp.launch(K.particles_step, dim=self.n_particles, device=self.device, inputs=[
@@ -377,6 +401,6 @@ class Simulation:
                  f"larvae: {self.n} ({', '.join(f'{c.species} {c.dph[0]:g}-{c.dph[1]:g} DPH @ {c.density_per_l:g}/L' for c in self.sc.run.cohorts)})",
                  f"device: {self.device}, dt = {self.dt * 1000:.1f} ms"]
         if self.probe is not None:
-            lines.append(f"probe '{self.probe_name}': particles in window box: {self.n_particles}")
+            lines.append(f"{self.probe.folder} '{self.probe_name}': particles in window box: {self.n_particles}")
             lines.append(self.probe.summary())
         return "\n".join(lines)
