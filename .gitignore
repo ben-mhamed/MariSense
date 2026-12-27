@@ -9,3 +9,4 @@ vendor/warp/bin/*.so
 output/
 __pycache__/
 *.py[cod]
+vendor/warp/bin/*.so
